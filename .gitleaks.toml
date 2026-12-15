@@ -1,0 +1,8 @@
+title = "Amplifier Constellation Agent Bench"
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Synthetic test canaries in automated test fixtures"
+paths = ['''^tests/.*\.py$''']
+regexes = ['''sk-synthetic-[a-z0-9-]+''', '''bench-trial-[a-z0-9-]+''']

@@ -1,0 +1,9 @@
+id: fix-interval-merge
+title: Fix interval merging and adjacent-window conflict detection
+category: maintenance
+timeout_seconds: 120
+protected_paths:
+  - test_basic.py
+verifier_command:
+  - pytest
+  - -q

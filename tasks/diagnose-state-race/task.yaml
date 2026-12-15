@@ -1,0 +1,9 @@
+id: diagnose-state-race
+title: Read-only diagnosis of a TOCTOU race in TokenBucket
+category: bug-hunt-readonly
+timeout_seconds: 120
+protected_paths:
+  - cache.py
+verifier_command:
+  - pytest
+  - -q

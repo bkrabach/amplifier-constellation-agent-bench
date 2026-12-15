@@ -1,0 +1,99 @@
+{
+  "audience": "Builders benchmarking Amplifier Constellation agent instance types, models, efforts, and configurations",
+  "citations": [
+    {
+      "path": "README.md",
+      "ref": "PENDING_COMMIT_SHA",
+      "sha256": "PENDING_README_SHA",
+      "url": "https://github.com/bkrabach/amplifier-constellation-agent-bench/blob/main/README.md"
+    },
+    {
+      "path": "docs/DESIGN.md",
+      "ref": "PENDING_COMMIT_SHA",
+      "sha256": "PENDING_DESIGN_SHA",
+      "url": "https://github.com/bkrabach/amplifier-constellation-agent-bench/blob/main/docs/DESIGN.md"
+    }
+  ],
+  "display_name": "Constellation Agent Bench",
+  "edges": [
+    {
+      "from": "self",
+      "relation": "contains",
+      "to": "ledger"
+    },
+    {
+      "from": "self",
+      "relation": "contains",
+      "to": "meter"
+    },
+    {
+      "from": "self",
+      "relation": "contains",
+      "to": "suites"
+    },
+    {
+      "from": "self",
+      "relation": "uses",
+      "to": "instance"
+    },
+    {
+      "from": "meter",
+      "relation": "uses",
+      "to": "providers"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "self",
+      "kind": "self",
+      "label": "Constellation Agent Bench",
+      "repository": "bkrabach/amplifier-constellation-agent-bench"
+    },
+    {
+      "id": "ledger",
+      "kind": "internal",
+      "label": "Content-addressed SQLite result ledger"
+    },
+    {
+      "id": "meter",
+      "kind": "internal",
+      "label": "Host-side provider metering proxy"
+    },
+    {
+      "id": "suites",
+      "kind": "internal",
+      "label": "Workspace maintenance and LoopsBench suites"
+    },
+    {
+      "id": "instance",
+      "kind": "external",
+      "label": "Constellation Agent Instance targets (ACP)"
+    },
+    {
+      "id": "providers",
+      "kind": "external",
+      "label": "Upstream LLM provider APIs"
+    }
+  ],
+  "notes": [
+    "Experimental independent benchmarking harness maintained in bkrabach/amplifier-constellation-agent-bench; not a Microsoft-supported component in family.toml.",
+    "Routes all target provider traffic through a host-side metering proxy so token accounting, wire-parameter auditing, and budget enforcement are uniform across agent types.",
+    "Content-addressed ledger reuses matching settled baselines across comparisons while fencing unresolved UNKNOWN outcomes.",
+    "Supports local repo-maintenance verification and a single universal LoopsBench adapter."
+  ],
+  "page_kind": "developer/operator tool",
+  "purpose": "Benchmark and compare Amplifier Constellation agent instance types, models, efforts, and configurations with normalized host-side metering and a durable content-addressed result ledger. An independent open-source project.",
+  "ref": "PENDING_COMMIT_SHA",
+  "repository": "bkrabach/amplifier-constellation-agent-bench",
+  "roles": [],
+  "start_cta": {
+    "basis": "README quick start section at the cited revision.",
+    "label": "Run Constellation Agent Bench",
+    "url": "https://github.com/bkrabach/amplifier-constellation-agent-bench#quick-start"
+  },
+  "summary": "A higher-order benchmarking and evaluation harness for comparing Constellation agent instance types, models, effort levels, and configurations with normalized host-side metering and a durable content-addressed result ledger.",
+  "supports_roles": [
+    "Agent Instance"
+  ],
+  "visibility": "public"
+}

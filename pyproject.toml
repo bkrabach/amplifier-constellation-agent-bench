@@ -1,0 +1,47 @@
+[build-system]
+requires = ["hatchling>=1.26,<2"]
+build-backend = "hatchling.build"
+
+[project]
+name = "amplifier-constellation-agent-bench"
+version = "0.1.0"
+description = "Higher-order benchmarking and evaluation harness for Amplifier Constellation agent instance types, models, efforts, and configurations."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.12"
+dependencies = [
+    "agent-client-protocol==1.1.0",
+    "aiohttp>=3.10,<4",
+    "cryptography>=43,<47",
+    "pyyaml>=6,<7",
+]
+
+[project.urls]
+Homepage = "https://github.com/bkrabach/amplifier-constellation-agent-bench"
+Repository = "https://github.com/bkrabach/amplifier-constellation-agent-bench"
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8,<10",
+    "pytest-asyncio>=1,<2",
+    "ruff>=0.6",
+]
+
+[project.scripts]
+constellation-bench = "constellation_agent_bench.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/constellation_agent_bench"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W"]
+ignore = ["E501"]

@@ -1,0 +1,54 @@
+schema_version: 1
+name: maintenance-head-to-head-example
+suite: workspace
+repetitions: 2
+order: interleaved
+require_isolation: any
+emit_ci_events: false
+max_total_usd: 5.0
+
+budget:
+  timeout_seconds: 180
+  max_calls: 40
+  max_output_tokens: 8192
+  max_cost_usd: 1.50
+
+materiality:
+  min_relative_improvement: 0.20
+  min_abs_seconds: 10.0
+
+tasks:
+  - ../tasks/fix-interval-merge
+  - ../tasks/refactor-config-parser
+  - ../tasks/diagnose-state-race
+
+# Example model & effort sweep across targets. Replace executable/image paths with local installs.
+models:
+  - gpt-6.2-sol
+
+efforts:
+  - medium
+
+targets:
+  - id: native-runtime
+    agent_type: native
+    provider: openai
+    api_key_env: OPENAI_API_KEY
+    require_tls: true
+    # executable: /path/to/agent-runtime
+
+  - id: code-agent
+    agent_type: code-agent
+    provider: openai
+    api_key_env: OPENAI_API_KEY
+    require_tls: false
+    # executable: /path/to/constellation-code-agent
+    # worker_image: sha256:...
+    # coding_image: sha256:...
+
+  - id: amplifier-agent
+    agent_type: amplifier-agent
+    provider: openai
+    api_key_env: OPENAI_API_KEY
+    require_tls: false
+    # executable: /path/to/amplifier-agent-acp

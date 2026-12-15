@@ -1,0 +1,9 @@
+id: refactor-config-parser
+title: Extract shared key-value config parser preserving public API and errors
+category: refactoring
+timeout_seconds: 120
+protected_paths:
+  - errors.py
+verifier_command:
+  - pytest
+  - -q
