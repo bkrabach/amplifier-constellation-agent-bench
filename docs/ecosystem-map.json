@@ -3,15 +3,15 @@
   "citations": [
     {
       "path": "README.md",
-      "ref": "PENDING_COMMIT_SHA",
-      "sha256": "PENDING_README_SHA",
-      "url": "https://github.com/bkrabach/amplifier-constellation-agent-bench/blob/main/README.md"
+      "ref": "b41e011c3faaae9e13684e7989dda40f2a260fd7",
+      "sha256": "0f303396822989dbc93d18b32e86e3499a714fcef7f02852d56bf6ca427affb5",
+      "url": "https://github.com/bkrabach/amplifier-constellation-agent-bench/blob/b41e011c3faaae9e13684e7989dda40f2a260fd7/README.md"
     },
     {
       "path": "docs/DESIGN.md",
-      "ref": "PENDING_COMMIT_SHA",
-      "sha256": "PENDING_DESIGN_SHA",
-      "url": "https://github.com/bkrabach/amplifier-constellation-agent-bench/blob/main/docs/DESIGN.md"
+      "ref": "b41e011c3faaae9e13684e7989dda40f2a260fd7",
+      "sha256": "3b5952bbccdc03dbdf8d3d96b48c8ca1cbdf0ddcdb1573fbd6af1a7d0abb7bf4",
+      "url": "https://github.com/bkrabach/amplifier-constellation-agent-bench/blob/b41e011c3faaae9e13684e7989dda40f2a260fd7/docs/DESIGN.md"
     }
   ],
   "display_name": "Constellation Agent Bench",
@@ -83,7 +83,7 @@
   ],
   "page_kind": "developer/operator tool",
   "purpose": "Benchmark and compare Amplifier Constellation agent instance types, models, efforts, and configurations with normalized host-side metering and a durable content-addressed result ledger. An independent open-source project.",
-  "ref": "PENDING_COMMIT_SHA",
+  "ref": "b41e011c3faaae9e13684e7989dda40f2a260fd7",
   "repository": "bkrabach/amplifier-constellation-agent-bench",
   "roles": [],
   "start_cta": {
