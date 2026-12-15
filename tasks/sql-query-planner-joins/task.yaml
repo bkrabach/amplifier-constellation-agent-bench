@@ -1,0 +1,6 @@
+id: sql-query-planner-joins
+title: Repair LEFT JOIN planning, SQL NULL logic, and grouped aggregates
+category: maintenance
+timeout_seconds: 180
+protected_paths: ["test_smoke.py"]
+verifier_command: ["pytest", "-q"]

@@ -1,0 +1,6 @@
+id: event-log-compaction-engine
+title: Repair segmented KV log recovery, compaction, and index rebuilding
+category: maintenance
+timeout_seconds: 180
+protected_paths: ["test_smoke.py"]
+verifier_command: ["pytest", "-q"]

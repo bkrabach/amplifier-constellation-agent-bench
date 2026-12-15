@@ -1,0 +1,6 @@
+id: http-router-middleware-refactor
+title: Refactor micro-router dispatch and middleware semantics
+category: maintenance
+timeout_seconds: 180
+protected_paths: ["test_smoke.py", "micro_http/contracts.py"]
+verifier_command: ["pytest", "-q"]
