@@ -561,7 +561,166 @@ async def test_native_and_amplifier_agent_drivers_provision_without_ambient_secr
                 rt = json.loads((home / "runtime" / "runtime.json").read_text(encoding="utf-8"))
                 assert rt["base_url"] == "https://127.0.0.1:44443/v1"
                 assert rt["api_key_env"] == "BENCH_PROXY_API_KEY"
+            if agent_type == "amplifier-agent":
+                cfg_file = Path(prov.env["AMPLIFIER_AGENT_CONFIG"])
+                assert cfg_file.is_file()
+                acfg = json.loads(cfg_file.read_text(encoding="utf-8"))
+                assert acfg["provider"] == "openai"
+                assert acfg["model"] == "gpt-6.2-sol"
+                assert acfg["reasoning_effort"] == "medium"
+                assert acfg["approvals"] == "allow"
+                assert acfg["extra_request_params"] == {"openai": {"max_output_tokens": 8192}}
         finally:
             rcpt = await driver.teardown(prov)
             assert rcpt.cleanup_status == "confirmed"
             assert not home.exists()
+
+
+async def test_real_local_amplifier_agent_acp_wire_preflight(tmp_path: Path):
+    """Optional zero-cost full ACP turn through MeteringProxy against synthetic OpenAI SSE upstream."""
+    import shutil
+    from constellation_agent_bench.meter import MeteringProxy, MeteringProxyConfig
+    from constellation_agent_bench.models import PricingTable
+
+    configured = os.environ.get("BENCH_AMPLIFIER_AGENT_BIN") or shutil.which("amplifier-agent-acp")
+    if not configured or not Path(configured).is_file():
+        pytest.skip("Set BENCH_AMPLIFIER_AGENT_BIN to run optional installed amplifier-agent-acp wire preflight")
+
+    seen_headers: list[dict[str, str]] = []
+    seen_bodies: list[dict] = []
+
+    async def synth_openai(request: web.Request) -> web.StreamResponse:
+        body = json.loads((await request.read()).decode("utf-8"))
+        seen_headers.append({k.lower(): v for k, v in request.headers.items()})
+        seen_bodies.append(body)
+        model = body.get("model", "gpt-6.2-sol")
+        response_obj = {
+            "id": "resp_preflight_1",
+            "object": "response",
+            "created_at": 1700000000,
+            "status": "completed",
+            "error": None,
+            "incomplete_details": None,
+            "instructions": None,
+            "max_output_tokens": body.get("max_output_tokens"),
+            "model": model,
+            "output": [
+                {
+                    "id": "msg_1",
+                    "type": "message",
+                    "role": "assistant",
+                    "status": "completed",
+                    "content": [{"type": "output_text", "text": "PREFLIGHT_OK", "annotations": []}],
+                }
+            ],
+            "parallel_tool_calls": True,
+            "previous_response_id": None,
+            "reasoning": body.get("reasoning") or {"effort": None, "summary": None},
+            "store": False,
+            "temperature": 1.0,
+            "text": {"format": {"type": "text"}},
+            "tool_choice": "auto",
+            "tools": [],
+            "top_p": 1.0,
+            "truncation": "disabled",
+            "usage": {
+                "input_tokens": 120,
+                "input_tokens_details": {"cached_tokens": 20},
+                "output_tokens": 15,
+                "output_tokens_details": {"reasoning_tokens": 5},
+                "total_tokens": 135,
+            },
+            "user": None,
+            "metadata": {},
+        }
+        if body.get("stream"):
+            resp = web.StreamResponse(status=200, headers={"Content-Type": "text/event-stream"})
+            await resp.prepare(request)
+            events = [
+                ("response.created", {"type": "response.created", "sequence_number": 0, "response": {**response_obj, "status": "in_progress", "output": []}}),
+                ("response.output_item.added", {"type": "response.output_item.added", "sequence_number": 1, "output_index": 0, "item": {"id": "msg_1", "type": "message", "role": "assistant", "status": "in_progress", "content": []}}),
+                ("response.content_part.added", {"type": "response.content_part.added", "sequence_number": 2, "item_id": "msg_1", "output_index": 0, "content_index": 0, "part": {"type": "output_text", "text": "", "annotations": []}}),
+                ("response.output_text.delta", {"type": "response.output_text.delta", "sequence_number": 3, "item_id": "msg_1", "output_index": 0, "content_index": 0, "delta": "PREFLIGHT_OK"}),
+                ("response.output_text.done", {"type": "response.output_text.done", "sequence_number": 4, "item_id": "msg_1", "output_index": 0, "content_index": 0, "text": "PREFLIGHT_OK"}),
+                ("response.content_part.done", {"type": "response.content_part.done", "sequence_number": 5, "item_id": "msg_1", "output_index": 0, "content_index": 0, "part": {"type": "output_text", "text": "PREFLIGHT_OK", "annotations": []}}),
+                ("response.output_item.done", {"type": "response.output_item.done", "sequence_number": 6, "output_index": 0, "item": response_obj["output"][0]}),
+                ("response.completed", {"type": "response.completed", "sequence_number": 7, "response": response_obj}),
+            ]
+            for ev_name, ev in events:
+                await resp.write(f"event: {ev_name}\ndata: {json.dumps(ev)}\n\n".encode("utf-8"))
+            await resp.write_eof()
+            return resp
+        return web.json_response(response_obj)
+
+    up_app = web.Application()
+    up_app.router.add_route("POST", "/{tail:.*}", synth_openai)
+    up_runner = web.AppRunner(up_app, access_log=None)
+    await up_runner.setup()
+    up_site = web.TCPSite(up_runner, "127.0.0.1", 0)
+    await up_site.start()
+    up_port = up_site._server.sockets[0].getsockname()[1]  # type: ignore[union-attr]
+    up_url = f"http://127.0.0.1:{up_port}"
+
+    canary_key = "sk-synthetic-real-host-preflight-canary"
+    budget = BudgetSpec(timeout_seconds=45.0, max_calls=3, max_output_tokens=4096, max_cost_usd=0.50)
+    proxy = MeteringProxy(
+        MeteringProxyConfig(
+            provider="openai",
+            upstream_base_url=up_url,
+            upstream_api_key=canary_key,
+            meter_jsonl_path=tmp_path / "meter.jsonl",
+            pricing=PricingTable.default(),
+            budget=budget,
+            enable_tls=False,
+        )
+    )
+    driver = get_driver("amplifier-agent")
+    spec = TargetSpec(
+        id="preflight-amplifier-agent",
+        agent_type="amplifier-agent",
+        provider="openai",
+        model="gpt-6.2-sol",
+        effort="medium",
+        executable=configured,
+        require_tls=False,
+    )
+    ws = tmp_path / "ws"
+    ws.mkdir(mode=0o700)
+    home = tmp_path / "home"
+    prov = None
+    try:
+        proxy_url = await proxy.start()
+        prov = await driver.provision(
+            ProvisionContext(
+                attempt_id="preflight-aa-1",
+                spec=spec,
+                budget=budget,
+                surface=LocalWorkspaceSurface(workspace_dir=ws),
+                home_dir=home,
+                proxy_url=proxy_url,
+                trial_token=proxy.trial_token,
+            )
+        )
+        outcome = await driver.run_prompt(prov, "Reply with PREFLIGHT_OK only.", timeout_seconds=45.0)
+        assert outcome.status == "completed", outcome
+        assert "PREFLIGHT_OK" in outcome.output_text
+        assert len(seen_bodies) == 1
+        assert seen_headers[0]["authorization"] == f"Bearer {canary_key}"
+        summary = proxy.summary(
+            declared_model="gpt-6.2-sol",
+            declared_effort="medium",
+            declared_max_output_tokens=4096,
+        )
+        assert summary.call_count == 1
+        assert summary.completed_calls == 1
+        assert summary.observed_models == ("gpt-6.2-sol",)
+        assert summary.observed_efforts == ("medium",)
+        assert summary.observed_max_output_tokens == (4096,)
+        assert summary.wire_mismatches == ()
+        assert canary_key not in (tmp_path / "meter.jsonl").read_text(encoding="utf-8")
+    finally:
+        if prov is not None:
+            rcpt = await driver.teardown(prov)
+            assert rcpt.cleanup_status == "confirmed"
+        await proxy.stop()
+        await up_runner.cleanup()

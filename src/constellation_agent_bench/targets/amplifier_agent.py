@@ -29,7 +29,7 @@ class AmplifierAgentDriver:
     """Provisions an isolated Amplifier Agent ACP instance routed through MeteringProxy."""
 
     agent_type = "amplifier-agent"
-    driver_version = "amplifier-agent-driver/1"
+    driver_version = "amplifier-agent-driver/2"
 
     def supports_surface(self, surface_kind: str) -> bool:
         return surface_kind == "local_workspace"
@@ -100,20 +100,37 @@ class AmplifierAgentDriver:
             extra_env["SSL_CERT_FILE"] = str(ctx.ca_bundle_path)
             extra_env["REQUESTS_CA_BUNDLE"] = str(ctx.ca_bundle_path)
 
-        # Write explicit isolated settings JSON/YAML marker for reproducibility.
-        settings_dir = agent_home / ".amplifier"
-        settings_dir.mkdir(mode=0o700, exist_ok=True)
-        settings_payload = {
+        # Write explicit AMPLIFIER_AGENT_CONFIG JSON for amplifier-agent-acp (0.31+).
+        sessions_dir = agent_home / "sessions"
+        sessions_dir.mkdir(mode=0o700, exist_ok=True)
+        os.chmod(sessions_dir, 0o700)
+
+        agent_cfg: dict = {
             "provider": ctx.spec.provider,
             "model": ctx.spec.model,
-            "effort": ctx.spec.effort,
-            "max_output_tokens": ctx.budget.max_output_tokens,
-            "overlay": ctx.spec.config_overlay,
+            "sessions_directory": str(sessions_dir),
+            "approvals": str(ctx.spec.config_overlay.get("approvals", "allow")),
         }
-        sfd = os.open(settings_dir / "bench-overlay.json", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-        with os.fdopen(sfd, "w", encoding="utf-8") as fh:
-            json.dump(settings_payload, fh, indent=2)
+        if ctx.spec.effort is not None:
+            agent_cfg["reasoning_effort"] = ctx.spec.effort
+        if ctx.budget.max_output_tokens is not None:
+            limit_key = "max_tokens" if ctx.spec.provider == "anthropic" else "max_output_tokens"
+            agent_cfg["extra_request_params"] = {
+                ctx.spec.provider: {limit_key: int(ctx.budget.max_output_tokens)}
+            }
+        if isinstance(ctx.spec.config_overlay.get("extra_request_params"), dict):
+            extra_req = agent_cfg.setdefault("extra_request_params", {})
+            for prov_k, prov_v in ctx.spec.config_overlay["extra_request_params"].items():
+                if isinstance(prov_v, dict):
+                    extra_req.setdefault(prov_k, {}).update(prov_v)
+
+        cfg_path = agent_home / "config.json"
+        cfd = os.open(cfg_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(cfd, "w", encoding="utf-8") as fh:
+            json.dump(agent_cfg, fh, indent=2)
             fh.write("\n")
+
+        extra_env["AMPLIFIER_AGENT_CONFIG"] = str(cfg_path)
 
         cmd = [str(exe)]
         if isinstance(ctx.spec.config_overlay.get("extra_args"), list):
