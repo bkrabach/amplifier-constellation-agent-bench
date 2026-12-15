@@ -10,7 +10,7 @@ Read [README.md](README.md) for usage and [docs/DESIGN.md](docs/DESIGN.md) for a
 | `src/constellation_agent_bench/tls.py` | Ephemeral two-cert TLS generator (`CA:TRUE` root + `CA:FALSE` leaf with exact SANs) and combined system+bench CA bundle. |
 | `src/constellation_agent_bench/meter.py` | Host-side provider metering proxy: pinned upstream origin, path/method allowlist, dummy-token auth, wire-param capture, hard budget enforcement, streaming SSE/JSON shadow parsing, canonical `meter.jsonl` + optional `ci_events.jsonl`. |
 | `src/constellation_agent_bench/ledger.py` | Transactional SQLite WAL ledger (`0600`), partial unique active-claim index, crash recovery, separated `result_status`/`cleanup_status`, append-only `resolve()`, immutable supersession, and `reprice_attempt()`. |
-| `src/constellation_agent_bench/targets/` | Target drivers (`fixture`, `code-agent`, `native`, `amplifier-agent`), registry, env allowlist, and official ACP stdio runner. |
+| `src/constellation_agent_bench/targets/` | Target drivers (`fixture`, `code-agent`, `native`, `amplifier-agent`), reusable `--network=none` Docker + host UDS proxy bridge (`container.py`), registry, env allowlist, and official ACP stdio runner. |
 | `src/constellation_agent_bench/suites/workspace.py` | Local workspace maintenance suite, `protected_paths` tamper detection, and host-side isolated verifier execution. |
 | `src/constellation_agent_bench/suites/loopsbench.py` | Single universal LoopsBench `BaseAgent` adapter (`ConstellationBenchAgent`), pre-run ledger planner, and post-run verdict ingestion. |
 | `src/constellation_agent_bench/runner.py` | Declarative matrix loader, isolation-tier enforcement, interleaved planner, and sequential transactional execution runner. |

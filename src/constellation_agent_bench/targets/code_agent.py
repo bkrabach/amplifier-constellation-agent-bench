@@ -23,6 +23,7 @@ from .base import (
     run_acp_stdio_prompt,
     safe_subprocess_env,
 )
+from .container import verify_docker_image_digest
 
 
 class CodeAgentDriver:
@@ -46,18 +47,7 @@ class CodeAgentDriver:
         return Path(found)
 
     def _docker_image_verified(self, image_id: str | None) -> bool:
-        if not image_id or not image_id.startswith("sha256:"):
-            return False
-        docker = shutil.which("docker")
-        if not docker:
-            return False
-        res = subprocess.run(
-            [docker, "image", "inspect", "--format", "{{.Id}}", image_id],
-            capture_output=True,
-            text=True,
-            timeout=10,
-        )
-        return res.returncode == 0 and res.stdout.strip() == image_id
+        return verify_docker_image_digest(image_id)
 
     def inspect_engine(self, spec: TargetSpec) -> EngineIdentity:
         exe = self._resolve_executable(spec)

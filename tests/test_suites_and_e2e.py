@@ -724,3 +724,418 @@ async def test_real_local_amplifier_agent_acp_wire_preflight(tmp_path: Path):
             assert rcpt.cleanup_status == "confirmed"
         await proxy.stop()
         await up_runner.cleanup()
+
+
+async def test_amplifier_agent_container_isolated_inspect_provision_and_teardown(tmp_path: Path, monkeypatch):
+    """Portable unit test covering container_isolated attestation, hardened Docker args, and teardown verification."""
+    from constellation_agent_bench.targets import amplifier_agent as aa_mod
+
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-synthetic-must-never-leak-container")
+
+    # Build a fake host Python venv layout matching amplifier-agent-acp releases.
+    venv_root = tmp_path / "fake-venv"
+    (venv_root / "bin").mkdir(parents=True)
+    (venv_root / "lib" / "python3.12" / "site-packages").mkdir(parents=True)
+    (venv_root / "pyvenv.cfg").write_text("home = /usr/bin\n", encoding="utf-8")
+    fake_exe = venv_root / "bin" / "amplifier-agent-acp"
+    fake_exe.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+    os.chmod(fake_exe, 0o755)
+
+    driver = get_driver("amplifier-agent")
+    img_digest = "sha256:" + "b" * 64
+
+    # Non-sha256 or unverified container_image MUST fail fast (never silently downgrade).
+    monkeypatch.setattr(aa_mod, "verify_docker_image_digest", lambda _img: False)
+    bad_spec = TargetSpec(
+        id="aa-bad-img",
+        agent_type="amplifier-agent",
+        provider="openai",
+        model="gpt-6.2-sol",
+        executable=str(fake_exe),
+        container_image="python:3.12-slim",
+    )
+    with pytest.raises(ValueError, match="immutable sha256"):
+        driver.inspect_engine(bad_spec)
+
+    # Verified immutable digest attests container_isolated and hashes container_image cleanly.
+    monkeypatch.setattr(aa_mod, "verify_docker_image_digest", lambda img: img == img_digest)
+    monkeypatch.setattr(aa_mod.shutil, "which", lambda name: "/usr/bin/docker" if name == "docker" else None)
+
+    removed_containers: list[str] = []
+    monkeypatch.setattr(
+        aa_mod,
+        "remove_docker_container",
+        lambda cname: (removed_containers.append(cname) or True, None),
+    )
+
+    spec_venv = TargetSpec(
+        id="aa-container-venv",
+        agent_type="amplifier-agent",
+        provider="openai",
+        model="gpt-6.2-sol",
+        effort="medium",
+        executable=str(fake_exe),
+        container_image=img_digest,
+    )
+    ident_venv = driver.inspect_engine(spec_venv)
+    assert ident_venv.isolation_tier == "container_isolated"
+
+    # Self-contained image mode (executable omitted) also attests container_isolated.
+    spec_image = TargetSpec(
+        id="aa-container-image",
+        agent_type="amplifier-agent",
+        provider="openai",
+        model="gpt-6.2-sol",
+        container_image=img_digest,
+    )
+    ident_image = driver.inspect_engine(spec_image)
+    assert ident_image.isolation_tier == "container_isolated"
+    assert ident_image.engine_identity_sha256 != ident_venv.engine_identity_sha256
+
+    ws = tmp_path / "ws"
+    ws.mkdir(mode=0o700)
+    home = tmp_path / "home"
+    ca_file = tmp_path / "ca.pem"
+    ca_file.write_text("DUMMY-CA\n", encoding="utf-8")
+
+    prov = await driver.provision(
+        ProvisionContext(
+            attempt_id="att-container-01",
+            spec=spec_venv,
+            budget=BudgetSpec(timeout_seconds=60.0, max_output_tokens=4096),
+            surface=LocalWorkspaceSurface(workspace_dir=ws),
+            home_dir=home,
+            proxy_url="https://127.0.0.1:44443",
+            trial_token="bench-trial-container-dummy",
+            ca_bundle_path=ca_file,
+        )
+    )
+    try:
+        assert prov.identity.isolation_tier == "container_isolated"
+        assert prov.extra["session_cwd"] == "/workspace"
+        assert prov.command is not None
+        cmd_str = " ".join(prov.command)
+        assert "--network=none" in prov.command
+        assert "--read-only" in prov.command
+        assert "--cap-drop=ALL" in prov.command
+        assert "--security-opt=no-new-privileges:true" in prov.command
+        assert f"{os.getuid()}:{os.getgid()}" in prov.command
+        assert f"{venv_root.resolve()}:/opt/amplifier-agent:ro" in prov.command
+        assert "PYTHONPATH=/opt/amplifier-agent/lib/python3.12/site-packages" in prov.command
+        assert "AMPLIFIER_AGENT_CONFIG=/home/agent/config.json" in prov.command
+        assert "SSL_CERT_FILE=/run/cbench/ca-bundle.pem" in prov.command
+        assert "sk-synthetic-must-never-leak-container" not in cmd_str
+        assert "sk-synthetic-must-never-leak-container" not in json.dumps(prov.env)
+
+        # In-container config.json MUST reference /home/agent/sessions (not host path).
+        acfg = json.loads((home / "agent" / "config.json").read_text(encoding="utf-8"))
+        assert acfg["sessions_directory"] == "/home/agent/sessions"
+        assert acfg["approvals"] == "allow"
+        assert acfg["extra_request_params"] == {"openai": {"max_output_tokens": 4096}}
+    finally:
+        rcpt = await driver.teardown(prov)
+        assert rcpt.cleanup_status == "confirmed"
+        assert removed_containers == ["cbench-amp-att-container-01"]
+        assert not home.exists()
+
+    # If container removal fails, teardown MUST report unconfirmed.
+    monkeypatch.setattr(
+        aa_mod,
+        "remove_docker_container",
+        lambda cname: (False, f"Container {cname} stuck"),
+    )
+    home2 = tmp_path / "home2"
+    prov2 = await driver.provision(
+        ProvisionContext(
+            attempt_id="att-container-02",
+            spec=spec_venv,
+            budget=BudgetSpec(timeout_seconds=60.0),
+            surface=LocalWorkspaceSurface(workspace_dir=ws),
+            home_dir=home2,
+            proxy_url="http://127.0.0.1:44444",
+            trial_token="bench-trial-container-dummy-2",
+        )
+    )
+    rcpt2 = await driver.teardown(prov2)
+    assert rcpt2.cleanup_status == "unconfirmed"
+    assert "stuck" in (rcpt2.error or "")
+
+
+async def test_host_unix_tcp_bridge_and_bootstrap_forward_http_and_tls(tmp_path: Path):
+    """Portable end-to-end proof that HostUnixTcpBridge + CONTAINER_BOOTSTRAP_SCRIPT forward HTTP and TLS."""
+    import sys
+    from constellation_agent_bench.meter import MeteringProxy, MeteringProxyConfig
+    from constellation_agent_bench.models import PricingTable
+    from constellation_agent_bench.targets.container import HostUnixTcpBridge, write_container_bootstrap
+
+    up_runner, up_url = await _start_synthetic_sse_upstream()
+    try:
+        for enable_tls in (False, True):
+            case_dir = tmp_path / ("tls" if enable_tls else "http")
+            case_dir.mkdir(parents=True)
+            proxy = MeteringProxy(
+                MeteringProxyConfig(
+                    provider="openai",
+                    upstream_base_url=up_url,
+                    upstream_api_key="sk-synthetic-bridge-canary",
+                    meter_jsonl_path=case_dir / "meter.jsonl",
+                    pricing=PricingTable.default(),
+                    budget=BudgetSpec(timeout_seconds=30.0, max_calls=3),
+                    enable_tls=enable_tls,
+                    tls_dir=(case_dir / "tls") if enable_tls else None,
+                )
+            )
+            proxy_url = await proxy.start()
+            bridge = HostUnixTcpBridge(proxy_url, case_dir / "sock")
+            sock_path = await bridge.start()
+            try:
+                bootstrap_path = write_container_bootstrap(case_dir / "runtime")
+                # Small client script run inside bootstrapper that hits OPENAI_BASE_URL/responses.
+                client_py = case_dir / "client.py"
+                client_py.write_text(
+                    "import json, os, ssl, urllib.request\n"
+                    "url = os.environ['OPENAI_BASE_URL'] + '/responses'\n"
+                    "req = urllib.request.Request(\n"
+                    "    url,\n"
+                    "    data=json.dumps({'model': 'fixture-model', 'stream': True, 'reasoning': {'effort': 'medium'}}).encode(),\n"
+                    "    headers={'Authorization': 'Bearer ' + os.environ['OPENAI_API_KEY'], 'Content-Type': 'application/json'},\n"
+                    "    method='POST',\n"
+                    ")\n"
+                    "ctx = ssl.create_default_context(cafile=os.environ['SSL_CERT_FILE']) if 'SSL_CERT_FILE' in os.environ else None\n"
+                    "with urllib.request.urlopen(req, context=ctx, timeout=15) as r:\n"
+                    "    body = r.read().decode()\n"
+                    "assert 'response.completed' in body, body\n"
+                    "print('BRIDGE_OK')\n",
+                    encoding="utf-8",
+                )
+                # Run bootstrap script in a subprocess (override cwd check by setting workdir via python -c wrapper).
+                script = bootstrap_path.read_text(encoding="utf-8").replace('cwd="/workspace"', f"cwd={str(case_dir)!r}")
+                patched_boot = case_dir / "boot_local.py"
+                patched_boot.write_text(script, encoding="utf-8")
+
+                env = {
+                    "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
+                    "OPENAI_API_KEY": proxy.trial_token,
+                    "CBENCH_PROXY_SOCK": str(sock_path),
+                    "CBENCH_PROXY_SCHEME": bridge.scheme,
+                    "CBENCH_PROXY_PROVIDER": "openai",
+                    "CBENCH_AGENT_CMD_JSON": json.dumps([sys.executable, str(client_py)]),
+                }
+                if proxy.tls_bundle is not None:
+                    env["SSL_CERT_FILE"] = str(proxy.tls_bundle.combined_ca_bundle_path)
+
+                proc = await asyncio.create_subprocess_exec(
+                    sys.executable,
+                    str(patched_boot),
+                    stdout=asyncio.subprocess.PIPE,
+                    stderr=asyncio.subprocess.PIPE,
+                    env=env,
+                )
+                out, err = await asyncio.wait_for(proc.communicate(), timeout=20.0)
+                assert proc.returncode == 0, err.decode()
+                assert b"BRIDGE_OK" in out
+                summary = proxy.summary(declared_model="fixture-model", declared_effort="medium")
+                assert summary.completed_calls == 1
+                assert summary.wire_mismatches == ()
+            finally:
+                await bridge.stop()
+                await proxy.stop()
+    finally:
+        await up_runner.cleanup()
+
+
+async def test_real_local_amplifier_agent_acp_container_isolated_preflight(tmp_path: Path):
+    """Optional zero-cost real Docker --network=none preflight for amplifier-agent-acp through MeteringProxy."""
+    import shutil
+    from constellation_agent_bench.meter import MeteringProxy, MeteringProxyConfig
+    from constellation_agent_bench.models import PricingTable
+
+    configured_bin = os.environ.get("BENCH_AMPLIFIER_AGENT_BIN")
+    configured_img = os.environ.get("BENCH_AMPLIFIER_AGENT_IMAGE")
+    if not configured_bin or not configured_img or not Path(configured_bin).is_file() or not shutil.which("docker"):
+        pytest.skip(
+            "Set BENCH_AMPLIFIER_AGENT_BIN and BENCH_AMPLIFIER_AGENT_IMAGE (sha256:...) to run real Docker preflight"
+        )
+
+    seen_headers: list[dict[str, str]] = []
+    seen_bodies: list[dict] = []
+
+    async def synth_openai(request: web.Request) -> web.StreamResponse:
+        body = json.loads((await request.read()).decode("utf-8"))
+        seen_headers.append({k.lower(): v for k, v in request.headers.items()})
+        seen_bodies.append(body)
+        model = body.get("model", "gpt-6.2-sol")
+        response_obj = {
+            "id": "resp_container_preflight_1",
+            "object": "response",
+            "created_at": 1700000000,
+            "status": "completed",
+            "error": None,
+            "incomplete_details": None,
+            "instructions": None,
+            "max_output_tokens": body.get("max_output_tokens"),
+            "model": model,
+            "output": [
+                {
+                    "id": "msg_1",
+                    "type": "message",
+                    "role": "assistant",
+                    "status": "completed",
+                    "content": [{"type": "output_text", "text": "CONTAINER_PREFLIGHT_OK", "annotations": []}],
+                }
+            ],
+            "parallel_tool_calls": True,
+            "previous_response_id": None,
+            "reasoning": body.get("reasoning") or {"effort": None, "summary": None},
+            "store": False,
+            "temperature": 1.0,
+            "text": {"format": {"type": "text"}},
+            "tool_choice": "auto",
+            "tools": [],
+            "top_p": 1.0,
+            "truncation": "disabled",
+            "usage": {
+                "input_tokens": 120,
+                "input_tokens_details": {"cached_tokens": 20},
+                "output_tokens": 15,
+                "output_tokens_details": {"reasoning_tokens": 5},
+                "total_tokens": 135,
+            },
+            "user": None,
+            "metadata": {},
+        }
+        if body.get("stream"):
+            resp = web.StreamResponse(status=200, headers={"Content-Type": "text/event-stream"})
+            await resp.prepare(request)
+            events = [
+                ("response.created", {"type": "response.created", "sequence_number": 0, "response": {**response_obj, "status": "in_progress", "output": []}}),
+                ("response.output_item.added", {"type": "response.output_item.added", "sequence_number": 1, "output_index": 0, "item": {"id": "msg_1", "type": "message", "role": "assistant", "status": "in_progress", "content": []}}),
+                ("response.content_part.added", {"type": "response.content_part.added", "sequence_number": 2, "item_id": "msg_1", "output_index": 0, "content_index": 0, "part": {"type": "output_text", "text": "", "annotations": []}}),
+                ("response.output_text.delta", {"type": "response.output_text.delta", "sequence_number": 3, "item_id": "msg_1", "output_index": 0, "content_index": 0, "delta": "CONTAINER_PREFLIGHT_OK"}),
+                ("response.output_text.done", {"type": "response.output_text.done", "sequence_number": 4, "item_id": "msg_1", "output_index": 0, "content_index": 0, "text": "CONTAINER_PREFLIGHT_OK"}),
+                ("response.content_part.done", {"type": "response.content_part.done", "sequence_number": 5, "item_id": "msg_1", "output_index": 0, "content_index": 0, "part": {"type": "output_text", "text": "CONTAINER_PREFLIGHT_OK", "annotations": []}}),
+                ("response.output_item.done", {"type": "response.output_item.done", "sequence_number": 6, "output_index": 0, "item": response_obj["output"][0]}),
+                ("response.completed", {"type": "response.completed", "sequence_number": 7, "response": response_obj}),
+            ]
+            for ev_name, ev in events:
+                await resp.write(f"event: {ev_name}\ndata: {json.dumps(ev)}\n\n".encode("utf-8"))
+            await resp.write_eof()
+            return resp
+        return web.json_response(response_obj)
+
+    up_app = web.Application()
+    up_app.router.add_route("POST", "/{tail:.*}", synth_openai)
+    up_runner = web.AppRunner(up_app, access_log=None)
+    await up_runner.setup()
+    up_site = web.TCPSite(up_runner, "127.0.0.1", 0)
+    await up_site.start()
+    up_port = up_site._server.sockets[0].getsockname()[1]  # type: ignore[union-attr]
+    up_url = f"http://127.0.0.1:{up_port}"
+
+    canary_key = "sk-synthetic-real-container-host-canary"
+    budget = BudgetSpec(timeout_seconds=45.0, max_calls=3, max_output_tokens=4096, max_cost_usd=0.50)
+    proxy = MeteringProxy(
+        MeteringProxyConfig(
+            provider="openai",
+            upstream_base_url=up_url,
+            upstream_api_key=canary_key,
+            meter_jsonl_path=tmp_path / "meter.jsonl",
+            pricing=PricingTable.default(),
+            budget=budget,
+            enable_tls=False,
+        )
+    )
+    driver = get_driver("amplifier-agent")
+    spec = TargetSpec(
+        id="preflight-amplifier-agent-container",
+        agent_type="amplifier-agent",
+        provider="openai",
+        model="gpt-6.2-sol",
+        effort="medium",
+        executable=configured_bin,
+        container_image=configured_img,
+        require_tls=False,
+    )
+    ws = tmp_path / "ws"
+    ws.mkdir(mode=0o700)
+    home = tmp_path / "home"
+    # Place a host canary file outside /workspace to verify OS filesystem isolation too.
+    host_canary = tmp_path / "host-only-secret.txt"
+    host_canary.write_text("HOST_CANARY_MUST_BE_UNREACHABLE\n", encoding="utf-8")
+
+    prov = None
+    try:
+        proxy_url = await proxy.start()
+        prov = await driver.provision(
+            ProvisionContext(
+                attempt_id="preflight-aa-container-1",
+                spec=spec,
+                budget=budget,
+                surface=LocalWorkspaceSurface(workspace_dir=ws),
+                home_dir=home,
+                proxy_url=proxy_url,
+                trial_token=proxy.trial_token,
+            )
+        )
+        assert prov.identity.isolation_tier == "container_isolated"
+        outcome = await driver.run_prompt(prov, "Reply with CONTAINER_PREFLIGHT_OK only.", timeout_seconds=45.0)
+        assert outcome.status == "completed", outcome
+        assert "CONTAINER_PREFLIGHT_OK" in outcome.output_text
+        assert len(seen_bodies) == 1
+        assert seen_headers[0]["authorization"] == f"Bearer {canary_key}"
+        summary = proxy.summary(
+            declared_model="gpt-6.2-sol",
+            declared_effort="medium",
+            declared_max_output_tokens=4096,
+        )
+        assert summary.call_count == 1
+        assert summary.completed_calls == 1
+        assert summary.observed_models == ("gpt-6.2-sol",)
+        assert summary.observed_efforts == ("medium",)
+        assert summary.observed_max_output_tokens == (4096,)
+        assert summary.wire_mismatches == ()
+        assert canary_key not in (tmp_path / "meter.jsonl").read_text(encoding="utf-8")
+
+        # Verify the container sandbox boundary directly against the exact image & flags:
+        # host canary file outside /workspace MUST NOT exist and direct network MUST be unreachable.
+        probe = subprocess.run(
+            [
+                "docker",
+                "run",
+                "--rm",
+                "--network=none",
+                "--read-only",
+                "--cap-drop=ALL",
+                "--security-opt=no-new-privileges:true",
+                "--user",
+                f"{os.getuid()}:{os.getgid()}",
+                "--entrypoint",
+                "python3",
+                "-v",
+                f"{ws}:/workspace:rw",
+                configured_img,
+                "-c",
+                f"import os, socket; assert not os.path.exists({str(host_canary)!r}); "
+                "s = socket.socket(); s.settimeout(1.0); "
+                "ok = False\n"
+                "try:\n s.connect(('1.1.1.1', 443))\nexcept OSError:\n ok = True\n"
+                "assert ok, 'network must be unreachable'; print('SANDBOX_OK')",
+            ],
+            capture_output=True,
+            text=True,
+            timeout=20,
+        )
+        assert probe.returncode == 0 and "SANDBOX_OK" in probe.stdout, probe.stderr
+    finally:
+        if prov is not None:
+            rcpt = await driver.teardown(prov)
+            assert rcpt.cleanup_status == "confirmed"
+            chk = subprocess.run(
+                ["docker", "container", "inspect", prov.extra["container_name"]],
+                capture_output=True,
+                text=True,
+                timeout=10,
+            )
+            assert chk.returncode != 0
+        await proxy.stop()
+        await up_runner.cleanup()

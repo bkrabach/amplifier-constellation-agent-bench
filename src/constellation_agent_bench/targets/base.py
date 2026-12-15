@@ -134,6 +134,7 @@ async def run_acp_stdio_prompt(
     env: dict[str, str],
     instruction: str,
     timeout_seconds: float,
+    session_cwd: str | None = None,
 ) -> TargetRunOutcome:
     """Execute one ACP initialize -> new_session -> prompt lifecycle over stdio."""
     started = time.monotonic()
@@ -154,7 +155,7 @@ async def run_acp_stdio_prompt(
                 "backend_version": getattr(agent_info, "version", None),
             }
             sess = await asyncio.wait_for(
-                conn.new_session(cwd=str(cwd), mcp_servers=[]), timeout=30.0
+                conn.new_session(cwd=session_cwd or str(cwd), mcp_servers=[]), timeout=30.0
             )
             sid = sess.session_id
             try:

@@ -57,16 +57,16 @@ uv pip install --python .venv/bin/python -e ".[dev]"
 | `constellation-bench ledger list\|show\|resolve\|reprice` | Inspect attempts, append operator resolutions for fenced `UNKNOWN`s, or recompute costs under updated rates. |
 | `constellation-bench loopsbench ingest` | Attach LoopsBench's official `results.json` verdict to a recorded `pending_external_verdict` trial. |
 
-## Driver, surface, and isolation support matrix (v0.1.0)
+## Driver, surface, and isolation support matrix
 
-| Driver (`agent_type`) | `local_workspace` | `tmux_container` (LoopsBench) | Isolation tier | v0.1.0 verification status |
+| Driver (`agent_type`) | `local_workspace` | `tmux_container` (LoopsBench) | Isolation tier | Verification status |
 | --- | --- | --- | --- | --- |
 | `fixture` | Supported | Supported | Configurable (`same_uid_process` default) | Full E2E + LoopsBench adapter contract tests |
-| `code-agent` | Supported | Planned (fails fast in v0.1.0) | `container_isolated` (only when immutable worker + coding images verified in Docker) or `same_uid_process` | Provision + `check` + real ACP `initialize` smoke (`BENCH_CODE_AGENT_BIN`) |
-| `native` | Supported | Planned (fails fast in v0.1.0) | `same_uid_process` | Provision + TLS/CA + secret-free env tests (fake binary) |
-| `amplifier-agent` | Supported | Planned (fails fast in v0.1.0) | `same_uid_process` | Provision + secret-free env/overlay tests (fake binary) |
+| `code-agent` | Supported | Planned (fails fast) | `container_isolated` (when immutable `worker_image` + `coding_image` `sha256:...` digests are verified in Docker) or `same_uid_process` | Provision + `check` + real ACP `initialize` smoke (`BENCH_CODE_AGENT_BIN`) + live workspace trials |
+| `amplifier-agent` | Supported | Planned (fails fast) | `container_isolated` (when immutable `container_image` `sha256:...` digest is verified in Docker; runs `--network=none` + `--read-only` bridged exclusively to host `MeteringProxy` via `0600` Unix socket) or `same_uid_process` | Provision + UDS/TLS bridge tests + real zero-cost ACP wire preflight (`BENCH_AMPLIFIER_AGENT_BIN`, `BENCH_AMPLIFIER_AGENT_IMAGE`) |
+| `native` | Supported | Planned (fails fast) | `same_uid_process` | Provision + TLS/CA + secret-free env tests (fake binary) |
 
-> **Security boundary note:** `same_uid_process` uses disposable `0700` homes and an environment allowlist, which prevents accidental leakage but is **not** an OS sandbox against a malicious or adversarial same-UID shell tool (which could read host-readable files such as `verifier/` or `/proc/<pid>/environ`). Use `require_isolation: container_isolated` when running untrusted code or strict blind evaluations.
+> **Security boundary note:** `same_uid_process` uses disposable `0700` homes and an environment allowlist, which prevents accidental leakage but is **not** an OS sandbox against a malicious or adversarial same-UID shell tool (which could read host-readable files such as `verifier/` or `/proc/<pid>/environ`). Use `require_isolation: container_isolated` with immutable `sha256:...` Docker image digests (e.g., `worker_image`/`coding_image` for `code-agent` and `container_image` for `amplifier-agent`) for apples-to-apples comparisons, untrusted code, or strict blind evaluations.
 
 ## Architecture and documentation
 

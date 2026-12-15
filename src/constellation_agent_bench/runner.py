@@ -186,6 +186,7 @@ def load_matrix(path: Path) -> MatrixConfig:
                         api_key_file=t.get("api_key_file"),
                         worker_image=t.get("worker_image"),
                         coding_image=t.get("coding_image"),
+                        container_image=t.get("container_image"),
                         require_tls=bool(t.get("require_tls", agent_type == "native")),
                     )
                 )

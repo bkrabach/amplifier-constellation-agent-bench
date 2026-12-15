@@ -88,6 +88,7 @@ class TargetSpec:
     api_key_file: str | None = None
     worker_image: str | None = None
     coding_image: str | None = None
+    container_image: str | None = None
     require_tls: bool = False
 
     def config_overlay_sha256(self) -> str:
