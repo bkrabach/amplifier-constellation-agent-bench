@@ -188,7 +188,7 @@ class GenericACPDriver:
             "model": ctx.spec.model,
             "effort": ctx.spec.effort or "",
             "provider": ctx.spec.provider,
-            "max_output_tokens": str(ctx.budget.max_output_tokens or 8192),
+            "max_output_tokens": str(ctx.budget.max_output_tokens or 16384),
             "home": home_str,
             "workspace": workspace_str,
             "config_file": config_file_str,

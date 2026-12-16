@@ -50,7 +50,7 @@ def sha256_bytes(data: bytes) -> str:
 class BudgetSpec:
     timeout_seconds: float = 300.0
     max_calls: int | None = None
-    max_output_tokens: int | None = 8192
+    max_output_tokens: int | None = 16384
     max_cost_usd: float | None = None
 
     def to_dict(self) -> dict[str, Any]:

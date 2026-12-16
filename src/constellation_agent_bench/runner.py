@@ -197,7 +197,7 @@ def load_matrix(path: Path) -> MatrixConfig:
     budget = BudgetSpec(
         timeout_seconds=float(budget_raw.get("timeout_seconds", 300.0)),
         max_calls=budget_raw.get("max_calls"),
-        max_output_tokens=budget_raw.get("max_output_tokens", 8192),
+        max_output_tokens=budget_raw.get("max_output_tokens", 16384),
         max_cost_usd=budget_raw.get("max_cost_usd"),
     )
     mat_raw = raw.get("materiality") or {}

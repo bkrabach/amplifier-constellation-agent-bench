@@ -427,7 +427,7 @@ def test_universal_loopsbench_adapter_contract_and_verdict_ingestion(tmp_path: P
                     harness_version="f44331c",
                     tasks=[{"task_id": "task_demo_1", "image_digest": "sha256:" + "1" * 64}],
                     spec=agent.spec,
-                    budget=BudgetSpec(timeout_seconds=30.0, max_output_tokens=8192),
+                    budget=BudgetSpec(timeout_seconds=30.0, max_output_tokens=16384),
                     rep_index=0,
                 )
                 assert len(plan["reused_settled"]) == 1 and len(plan["run"]) == 0
@@ -569,7 +569,7 @@ async def test_native_and_amplifier_agent_drivers_provision_without_ambient_secr
                 assert acfg["model"] == "gpt-6.2-sol"
                 assert acfg["reasoning_effort"] == "medium"
                 assert acfg["approvals"] == "allow"
-                assert acfg["extra_request_params"] == {"openai": {"max_output_tokens": 8192}}
+                assert acfg["extra_request_params"] == {"openai": {"max_output_tokens": 16384}}
         finally:
             rcpt = await driver.teardown(prov)
             assert rcpt.cleanup_status == "confirmed"

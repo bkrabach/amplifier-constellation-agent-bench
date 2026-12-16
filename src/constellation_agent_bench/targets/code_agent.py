@@ -125,7 +125,7 @@ class CodeAgentDriver:
                 "api_key_file": str(token_file),
                 "base_url": ctx.proxy_url.rstrip("/") + "/v1",
                 "timeout_seconds": min(600.0, max(30.0, ctx.budget.timeout_seconds)),
-                "max_output_tokens": ctx.budget.max_output_tokens or 8192,
+                "max_output_tokens": ctx.budget.max_output_tokens or 16384,
                 "reasoning_effort": ctx.spec.effort,
                 "allow_insecure_http": ctx.proxy_url.startswith("http://"),
             },

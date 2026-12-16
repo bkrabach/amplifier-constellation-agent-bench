@@ -140,7 +140,7 @@ class NativeRuntimeDriver:
             "model": ctx.spec.model,
             "api_key_env": key_env_name,
             "base_url": base_url,
-            "max_output_tokens": ctx.budget.max_output_tokens or 8192,
+            "max_output_tokens": ctx.budget.max_output_tokens or 16384,
             "reasoning_effort": ctx.spec.effort,
         }
         if isinstance(ctx.spec.config_overlay.get("runtime"), dict):

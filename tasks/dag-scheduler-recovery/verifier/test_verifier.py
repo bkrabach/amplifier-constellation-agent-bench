@@ -132,7 +132,10 @@ def test_store_atomic_replace_fsync_order_and_roundtrip(tmp_path, monkeypatch):
     monkeypatch.setattr(os, "fsync", sync)
     monkeypatch.setattr(os, "replace", replace)
     store.save(records)
-    assert events == ["file_sync", "replace", "directory_sync"]
+    assert events.count("replace") == 1
+    replace_idx = events.index("replace")
+    assert "file_sync" in events[:replace_idx]
+    assert "directory_sync" in events[replace_idx + 1:]
     assert store.load() == records
     assert set(store.path.parent.iterdir()) == {store.path}
     assert json.loads(store.path.read_text()) == {

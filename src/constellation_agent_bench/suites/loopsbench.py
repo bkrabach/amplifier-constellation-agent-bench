@@ -159,7 +159,7 @@ class ConstellationBenchAgent(_LB_BaseAgent):  # type: ignore[misc]
         executable: str | None = None,
         config_overlay: dict[str, Any] | None = None,
         max_calls: int | None = None,
-        max_output_tokens: int = 8192,
+        max_output_tokens: int = 16384,
         max_cost_usd: float | None = None,
         ledger_path: str | None = None,
         pricing_path: str | None = None,

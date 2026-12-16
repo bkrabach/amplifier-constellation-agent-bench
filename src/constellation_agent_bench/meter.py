@@ -428,7 +428,7 @@ class MeteringProxy:
             rate = self.config.pricing.lookup(self.config.provider, wire.requested_model)
             if rate is None:
                 return f"unpriced_model={wire.requested_model}", 0.0
-            max_out = wire.observed_max_output_tokens or self.config.budget.max_output_tokens or 8192
+            max_out = wire.observed_max_output_tokens or self.config.budget.max_output_tokens or 16384
             est_in = max(1, body_bytes // 4)
             est_cost = ((est_in * rate.input_per_mtok) + (max_out * rate.output_per_mtok)) / 1_000_000.0
             if (spent + self._in_flight_reserved_usd + est_cost) > self.config.budget.max_cost_usd:
