@@ -506,3 +506,59 @@ async def test_anthropic_count_tokens_utility_passthrough_and_exact_sse_total_to
     finally:
         await proxy.stop()
         await up_runner.cleanup()
+
+
+async def test_proxy_strips_content_encoding_on_compressed_anthropic_sse(tmp_path: Path):
+    """When an upstream returns Content-Encoding: gzip SSE, aiohttp decompresses the body so the proxy
+    MUST strip Content-Encoding before forwarding and request identity upstream so clients never double-decompress."""
+    import gzip
+
+    sse_payload = (
+        'event: message_start\ndata: {"type":"message_start","message":{"id":"m1","model":"claude-fable-5-2",'
+        '"usage":{"input_tokens":100,"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"output_tokens":1}}}\n\n'
+        'event: message_delta\ndata: {"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":10}}\n\n'
+        'event: message_stop\ndata: {"type":"message_stop"}\n\n'
+    ).encode("utf-8")
+
+    async def upstream(request: web.Request, body: bytes) -> web.StreamResponse:
+        # Force gzip even if identity was requested, simulating an upstream that always compresses SSE.
+        return web.Response(
+            status=200,
+            body=gzip.compress(sse_payload),
+            headers={"Content-Type": "text/event-stream", "Content-Encoding": "gzip"},
+        )
+
+    up_runner, up_url, received = await _start_mock_upstream(upstream)
+    proxy = MeteringProxy(
+        MeteringProxyConfig(
+            provider="anthropic",
+            upstream_base_url=up_url,
+            upstream_api_key=REAL_CANARY_KEY,
+            meter_jsonl_path=tmp_path / "meter-gzip.jsonl",
+            pricing=PricingTable.default(),
+            budget=BudgetSpec(max_calls=3, max_output_tokens=8192, max_cost_usd=0.50),
+        )
+    )
+    try:
+        proxy_url = await proxy.start()
+        async with aiohttp.ClientSession() as client:
+            async with client.post(
+                f"{proxy_url}/v1/messages",
+                headers={"x-api-key": proxy.trial_token, "Accept-Encoding": "gzip, deflate, br"},
+                json={"model": "claude-fable-5-2", "max_tokens": 8192, "output_config": {"effort": "medium"}, "stream": True},
+            ) as resp:
+                assert resp.status == 200
+                assert "Content-Encoding" not in resp.headers
+                text = await resp.text()
+                assert "message_stop" in text
+
+        assert received[0]["headers"].get("accept-encoding") == "identity"
+        summary = proxy.summary(declared_model="claude-fable-5-2", declared_effort="medium", declared_max_output_tokens=8192)
+        assert summary.completed_calls == 1
+        assert summary.unknown_calls == 0
+        assert summary.output_tokens == 10
+        assert summary.total_tokens == 110
+        assert summary.wire_mismatches == ()
+    finally:
+        await proxy.stop()
+        await up_runner.cleanup()

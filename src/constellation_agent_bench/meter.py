@@ -44,6 +44,7 @@ _STRIP_REQUEST_HEADERS = frozenset({
     "transfer-encoding",
     "connection",
     "keep-alive",
+    "accept-encoding",
     "authorization",
     "x-api-key",
     "api-key",
@@ -56,6 +57,7 @@ _STRIP_RESPONSE_HEADERS = frozenset({
     "connection",
     "keep-alive",
     "content-length",
+    "content-encoding",
 })
 
 
@@ -377,6 +379,7 @@ class MeteringProxy:
         headers = {
             k: v for k, v in request.headers.items() if k.lower() not in _STRIP_REQUEST_HEADERS
         }
+        headers["Accept-Encoding"] = "identity"
         if self.config.provider == "anthropic":
             headers["x-api-key"] = self.config.upstream_api_key
         elif self.config.provider == "gemini":
@@ -626,7 +629,9 @@ class MeteringProxy:
         self.base_url = f"{scheme}://{self.config.bind_host}:{port}"
         timeout = aiohttp.ClientTimeout(total=self.config.request_timeout_seconds)
         # trust_env=False prevents ambient HTTP_PROXY/HTTPS_PROXY from redirecting real keys.
-        self._client = aiohttp.ClientSession(timeout=timeout, auto_decompress=False, trust_env=False)
+        # auto_decompress=True guarantees compressed upstream SSE/JSON is decoded before shadow parsing
+        # and forwarding (Content-Encoding is stripped on responses).
+        self._client = aiohttp.ClientSession(timeout=timeout, auto_decompress=True, trust_env=False)
         return self.base_url
 
     async def stop(self) -> None:
