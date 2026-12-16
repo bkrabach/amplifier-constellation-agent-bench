@@ -612,3 +612,10 @@ def test_leaderboard_ranking_pairwise_summary_variance_and_html_rendering(tmp_pa
     assert "Agent × Model Leaderboard" in html
     assert "Pairwise Win / Loss / Tie Summary" in html
     assert "#1" in html and "agentA__m1" in html and "80.0%" in html
+
+    # Verify Anthropic exclusive cache_hit_rate divides by (input + cached + cache_write), never > 1.0!
+    anth_trial = _trial("an1", "task1", "amp__claude", "amplifier-agent", "claude-fable-5-2", 0, True, 80.0, 0.30, 5, 1000, 8000)
+    anth_trial["provider"] = "anthropic"
+    anth_trial["meter_summary"]["cache_write_tokens"] = 1000
+    anth_rpt = build_comparison_report([anth_trial], title="Anthropic Cache Check")
+    assert anth_rpt["leaderboard"][0]["cache_hit_rate"] == pytest.approx(0.8, rel=1e-6)

@@ -102,11 +102,13 @@ def _aggregate_group(items: list[dict[str, Any]], reused: set[str]) -> dict[str,
 
     input_tok = _sum_token_field(items, "input_tokens")
     cached_tok = _sum_token_field(items, "cached_input_tokens")
-    cache_hit_rate = (
-        round(cached_tok / input_tok, 4)
-        if (input_tok is not None and cached_tok is not None and input_tok > 0)
-        else None
-    )
+    cache_write_tok = _sum_token_field(items, "cache_write_tokens")
+    is_anthropic_exclusive = bool(items) and all(x.get("provider") == "anthropic" for x in items)
+    if input_tok is not None and cached_tok is not None:
+        denom = (input_tok + cached_tok + (cache_write_tok or 0)) if is_anthropic_exclusive else input_tok
+        cache_hit_rate = round(cached_tok / denom, 4) if denom > 0 else None
+    else:
+        cache_hit_rate = None
 
     return {
         "attempts": n,
@@ -130,7 +132,7 @@ def _aggregate_group(items: list[dict[str, Any]], reused: set[str]) -> dict[str,
         "input_tokens": input_tok,
         "cached_input_tokens": cached_tok,
         "cache_hit_rate": cache_hit_rate,
-        "cache_write_tokens": _sum_token_field(items, "cache_write_tokens"),
+        "cache_write_tokens": cache_write_tok,
         "output_tokens": _sum_token_field(items, "output_tokens"),
         "reasoning_tokens": _sum_token_field(items, "reasoning_tokens"),
     }
