@@ -10,7 +10,13 @@ import pytest
 from aiohttp import web
 from cryptography import x509
 
-from constellation_agent_bench.meter import MeteringProxy, MeteringProxyConfig
+from constellation_agent_bench.meter import (
+    MeteringProxy,
+    MeteringProxyConfig,
+    _extract_usage_from_dict,
+    _StreamShadowParser,
+    parse_wire_request_params,
+)
 from constellation_agent_bench.models import BudgetSpec, PricingTable
 
 REAL_CANARY_KEY = "sk-synthetic-real-host-secret-canary-98765"
@@ -24,6 +30,7 @@ async def _start_mock_upstream(handler) -> tuple[web.AppRunner, str, list[dict]]
         received.append({
             "method": request.method,
             "path": request.path,
+            "query": list(request.query.items()),
             "headers": {k.lower(): v for k, v in request.headers.items()},
             "body": body.decode("utf-8", errors="replace"),
         })
@@ -145,6 +152,195 @@ async def test_openai_responses_sse_non_double_counting_wire_params_and_secret_c
     finally:
         await proxy.stop()
         await up_runner.cleanup()
+
+
+@pytest.mark.parametrize("finish_reason,expected_outcome", [
+    ("STOP", "completed"), ("MAX_TOKENS", "incomplete"), (None, "unknown"),
+])
+async def test_gemini_sse_usage_metadata_thinking_level_and_count_tokens_passthrough(
+    tmp_path: Path, finish_reason: str | None, expected_outcome: str,
+):
+    async def upstream(request: web.Request, body: bytes) -> web.StreamResponse:
+        if request.path == "/v1beta/models":
+            return web.json_response({"models": [{"name": "models/gemini-4-neon"}]})
+        if request.path.endswith(":countTokens"):
+            return web.json_response({"totalTokens": 1000})
+        candidate = {"content": {"role": "model", "parts": [{"text": "GEMINI_OK"}]}}
+        if finish_reason is not None:
+            candidate["finishReason"] = finish_reason
+        # No totalTokenCount: exercise the inclusive normalized fallback.
+        events = [
+            {"usageMetadata": {"promptTokenCount": 1000, "cachedContentTokenCount": 400}},
+            {"candidates": [candidate], "usageMetadata": {"candidatesTokenCount": 200, "thoughtsTokenCount": 80}},
+        ]
+        resp = web.StreamResponse(headers={"Content-Type": "text/event-stream"})
+        await resp.prepare(request)
+        for event in events:
+            line = ("data: " + json.dumps(event) + "\r\n\r\n").encode()
+            # Split the JSON line across writes, not just at SSE event boundaries.
+            await resp.write(line[:13])
+            await resp.write(line[13:])
+        await resp.write_eof()
+        return resp
+
+    up_runner, up_url, received = await _start_mock_upstream(upstream)
+    proxy = MeteringProxy(MeteringProxyConfig(
+        provider="gemini", upstream_base_url=up_url, upstream_api_key=REAL_CANARY_KEY,
+        meter_jsonl_path=tmp_path / "meter.jsonl", ci_events_path=tmp_path / "ci_events.jsonl",
+        pricing=PricingTable.default(),
+        budget=BudgetSpec(max_calls=1, max_output_tokens=16384, max_cost_usd=0.50),
+    ))
+    model_path = "/v1beta/models/gemini-4-neon"
+    try:
+        proxy_url = await proxy.start()
+        async with aiohttp.ClientSession() as client:
+            # Utilities still require authentication and the model path allowlist.
+            async with client.post(f"{proxy_url}{model_path}:countTokens?key=wrong", json={}) as resp:
+                assert resp.status == 401
+            async with client.post(
+                f"{proxy_url}/elsewhere:countTokens?key={proxy.trial_token}", json={},
+            ) as resp:
+                assert resp.status == 403
+            async with client.get(f"{proxy_url}/v1beta/models?key=wrong") as resp:
+                assert resp.status == 401
+            async with client.get(
+                f"{proxy_url}/v1beta/models?key={proxy.trial_token}&pageToken=next",
+            ) as resp:
+                assert resp.status == 200
+                assert (await resp.json())["models"][0]["name"] == "models/gemini-4-neon"
+            # The catalog exception does NOT enable GET inference/individual models.
+            async with client.get(
+                f"{proxy_url}{model_path}?key={proxy.trial_token}",
+            ) as resp:
+                assert resp.status == 403
+            async with client.post(
+                f"{proxy_url}/v1beta/models?key={proxy.trial_token}", json={},
+            ) as resp:
+                assert resp.status == 403
+            # Query auth, duplicate key scrubbing, non-credential duplicate query preservation.
+            async with client.post(
+                f"{proxy_url}{model_path}:countTokens",
+                params=[("key", proxy.trial_token), ("key", "discard-me"), ("alt", "json")], json={},
+            ) as resp:
+                assert resp.status == 200 and await resp.json() == {"totalTokens": 1000}
+            assert proxy.calls == []
+            async with client.post(
+                f"{proxy_url}{model_path}:streamGenerateContent",
+                params=[("alt", "sse"), ("key", proxy.trial_token), ("key", "discard-me")],
+                json={
+                    "contents": [{"role": "user", "parts": [{"text": "hi"}]}],
+                    "generationConfig": {
+                        "maxOutputTokens": 16384, "temperature": 0.5,
+                        "thinkingConfig": {"thinkingLevel": "MEDIUM"},
+                    },
+                    "tools": [
+                        {"functionDeclarations": [{"name": "one"}, {"name": "two"}]},
+                        {"functionDeclarations": [{"name": "three"}]},
+                    ],
+                },
+            ) as resp:
+                assert resp.status == 200
+                assert "GEMINI_OK" in await resp.text()
+            # Header auth and utility passthrough remain usable after max_calls is exhausted.
+            async with client.post(
+                f"{proxy_url}/v1/models/gemini-4-neon:countTokens",
+                headers={"x-goog-api-key": proxy.trial_token},
+                params=[("key", "discard-me"), ("tag", "a"), ("tag", "b")], json={},
+            ) as resp:
+                assert resp.status == 200
+                await resp.read()
+
+        assert len(received) == 4
+        assert all(r["headers"]["x-goog-api-key"] == REAL_CANARY_KEY for r in received)
+        assert all("authorization" not in r["headers"] for r in received)
+        assert all(not any(k == "key" for k, _ in r["query"]) for r in received)
+        assert received[0]["query"] == [("pageToken", "next")]
+        assert received[2]["query"] == [("alt", "sse")]
+        assert received[3]["query"] == [("tag", "a"), ("tag", "b")]
+        assert all(proxy.trial_token not in json.dumps(r) for r in received)
+        assert proxy.budget_exceeded is False
+        assert len(proxy.calls) == 1
+        call = proxy.calls[0]
+        assert call.outcome == expected_outcome
+        assert call.stop_reason == (finish_reason.lower() if finish_reason else None)
+        assert call.wire.observed_tool_count == 3
+        assert call.wire.observed_temperature == 0.5
+        summary = proxy.summary(
+            declared_model="gemini-4-neon", declared_effort="medium", declared_max_output_tokens=16384,
+        )
+        assert summary.observed_models == ("gemini-4-neon",)
+        assert summary.observed_efforts == ("medium",)
+        assert summary.observed_max_output_tokens == (16384,)
+        assert summary.wire_mismatches == ()
+        assert (summary.input_tokens, summary.cached_input_tokens) == (1000, 400)
+        assert (summary.output_tokens, summary.reasoning_tokens, summary.total_tokens) == (280, 80, 1280)
+        # 600*$2/M + 400*$0.20/M + (200+80)*$12/M; cached and thoughts counted ONCE.
+        if expected_outcome == "unknown":
+            assert summary.full_cost_usd is None
+        else:
+            assert summary.full_cost_usd == pytest.approx(0.00464)
+        for path in (tmp_path / "meter.jsonl", tmp_path / "ci_events.jsonl"):
+            assert REAL_CANARY_KEY not in path.read_text()
+            assert proxy.trial_token not in path.read_text()
+    finally:
+        await proxy.stop()
+        await up_runner.cleanup()
+
+
+@pytest.mark.parametrize("version,operation", [
+    ("v1", "generateContent"), ("v1beta", "streamGenerateContent"),
+])
+@pytest.mark.parametrize("thinking,expected", [
+    ({"thinkingLevel": "MEDIUM"}, "medium"),
+    ({"thinking_level": "LOW"}, "low"),
+    ({"thinkingBudget": 2048}, "budget:2048"),
+    ({"thinkingBudget": 0}, "budget:0"),
+    ({"thinkingBudget": True}, None),
+])
+def test_gemini_request_path_and_thinking_variants(version, operation, thinking, expected):
+    wire = parse_wire_request_params(json.dumps({
+        "generationConfig": {"thinkingConfig": thinking, "maxOutputTokens": 16384},
+        "tools": [{"googleSearch": {}}, {"codeExecution": {}}],
+    }).encode(), f"/{version}/models/gemini-4-neon:{operation}?alt=sse")
+    assert wire.requested_model == "gemini-4-neon"
+    assert wire.observed_effort == expected
+    assert wire.observed_max_output_tokens == 16384
+    assert wire.observed_tool_count == 2
+    explicit = parse_wire_request_params(
+        b'{"model":"body-model","generationConfig":{"maxOutputTokens":true}}',
+        f"/{version}/models/path-model:{operation}",
+    )
+    assert explicit.requested_model == "body-model"
+    assert explicit.observed_max_output_tokens is None
+
+
+def test_gemini_missing_usage_stays_null_and_explicit_totals_are_preserved():
+    assert _extract_usage_from_dict("gemini", {"candidates": [{"finishReason": "STOP"}]}) == {
+        "stop_reason": "stop",
+    }
+    fields = _extract_usage_from_dict("gemini", {"usageMetadata": {
+        "promptTokenCount": 100, "candidatesTokenCount": 20, "totalTokenCount": 123,
+    }})
+    assert fields["input_tokens"] == 100 and fields["output_tokens"] == 20
+    assert fields["total_tokens"] == 123
+    assert "reasoning_tokens" not in fields and "cached_input_tokens" not in fields
+    parser = _StreamShadowParser("gemini", is_sse=False)
+    parser.feed(b'{"candidates":[{"finishReason":"MAX_TOKENS"}],"usageMetadata":{}}')
+    fields, raw, terminal = parser.finalize()
+    assert terminal is True and fields == {"stop_reason": "max_tokens"}
+    assert raw == {}
+
+
+def test_gemini_catalog_respects_explicit_endpoint_allowlist(tmp_path):
+    inference_path = "/v1beta/models/gemini-4-neon:streamGenerateContent"
+    proxy = MeteringProxy(MeteringProxyConfig(
+        provider="gemini", upstream_base_url="http://127.0.0.1:9", upstream_api_key=REAL_CANARY_KEY,
+        meter_jsonl_path=tmp_path / "meter.jsonl", pricing=PricingTable.default(), budget=BudgetSpec(),
+        allowed_paths=(inference_path,),
+    ))
+    assert proxy._is_path_allowed(inference_path)
+    assert not proxy._is_path_allowed("/v1beta/models")
+    assert not proxy._is_path_allowed("/v1/models")
 
 
 async def test_anthropic_sse_exclusive_accounting_and_missing_usage_stays_null(tmp_path: Path):

@@ -232,8 +232,17 @@ class AmplifierAgentDriver:
                 "CBENCH_PROXY_SOCK": f"/run/cbench/sock/{sock_path.name}",
                 "CBENCH_PROXY_SCHEME": bridge.scheme,
                 "CBENCH_PROXY_PROVIDER": ctx.spec.provider,
-                ("ANTHROPIC_API_KEY" if ctx.spec.provider == "anthropic" else "OPENAI_API_KEY"): ctx.trial_token,
             }
+            if ctx.spec.provider == "gemini":
+                container_env.update(
+                    GOOGLE_API_KEY=ctx.trial_token,
+                    GEMINI_API_KEY=ctx.trial_token,
+                    CBENCH_BASE_URL_ENV="GOOGLE_GEMINI_BASE_URL",
+                    CBENCH_BASE_URL_SUFFIX="",
+                )
+            else:
+                key_env = "ANTHROPIC_API_KEY" if ctx.spec.provider == "anthropic" else "OPENAI_API_KEY"
+                container_env[key_env] = ctx.trial_token
             if ctx.ca_bundle_path is not None:
                 mounts.append(f"{ctx.ca_bundle_path.resolve()}:/run/cbench/ca-bundle.pem:ro")
                 container_env["SSL_CERT_FILE"] = "/run/cbench/ca-bundle.pem"
@@ -305,6 +314,10 @@ class AmplifierAgentDriver:
         if ctx.spec.provider == "anthropic":
             extra_env["ANTHROPIC_API_KEY"] = ctx.trial_token
             extra_env["ANTHROPIC_BASE_URL"] = base_url
+        elif ctx.spec.provider == "gemini":
+            extra_env["GOOGLE_API_KEY"] = ctx.trial_token
+            extra_env["GEMINI_API_KEY"] = ctx.trial_token
+            extra_env["GOOGLE_GEMINI_BASE_URL"] = base_url
         else:
             extra_env["OPENAI_API_KEY"] = ctx.trial_token
             extra_env["OPENAI_BASE_URL"] = base_url + "/v1"
@@ -352,6 +365,11 @@ class AmplifierAgentDriver:
         }
         if ctx.spec.provider == "anthropic":
             env.update(ANTHROPIC_API_KEY=ctx.trial_token, ANTHROPIC_BASE_URL=ctx.proxy_url.rstrip("/"))
+        elif ctx.spec.provider == "gemini":
+            env.update(
+                GOOGLE_API_KEY=ctx.trial_token, GEMINI_API_KEY=ctx.trial_token,
+                GOOGLE_GEMINI_BASE_URL=ctx.proxy_url.rstrip("/"),
+            )
         else:
             env.update(OPENAI_API_KEY=ctx.trial_token, OPENAI_BASE_URL=ctx.proxy_url.rstrip("/") + "/v1")
         command = tmux_command(ctx.spec, ["amplifier-agent-acp"])

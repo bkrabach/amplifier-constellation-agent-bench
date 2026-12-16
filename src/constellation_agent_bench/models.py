@@ -175,13 +175,14 @@ class PricingTable:
     def default(cls) -> PricingTable:
         """Explicit versioned default table for rate-derived estimates (never invoice)."""
         return cls(
-            version="2026-12-default-v1",
+            version="2026-12-default-v2",
             rates={
                 "openai:gpt-6.2-sol": PricingRate(2.50, 0.25, 2.50, 15.00, "openai_inclusive"),
                 "openai:gpt-6.3-astra": PricingRate(5.00, 0.50, 5.00, 20.00, "openai_inclusive"),
                 "openai:gpt-6-astra": PricingRate(5.00, 0.50, 5.00, 20.00, "openai_inclusive"),
                 "openai:gpt-6.1-sol": PricingRate(2.00, 0.20, 2.00, 12.00, "openai_inclusive"),
                 "openai:fixture-model": PricingRate(2.00, 0.20, 2.00, 10.00, "openai_inclusive"),
+                "gemini:gemini-4-neon": PricingRate(2.00, 0.20, 2.00, 12.00, "openai_inclusive"),
                 "anthropic:claude-fable-5-2": PricingRate(5.00, 0.50, 6.25, 25.00, "anthropic_exclusive"),
                 "anthropic:claude-opus-5-5": PricingRate(5.00, 0.50, 6.25, 25.00, "anthropic_exclusive"),
                 "anthropic:fixture-anthropic": PricingRate(3.00, 0.30, 3.75, 15.00, "anthropic_exclusive"),
@@ -218,8 +219,9 @@ class PricingTable:
         cached = call.cached_input_tokens or 0
         cache_write = call.cache_write_tokens or 0
         if rate.accounting_mode == "openai_inclusive":
-            # OpenAI Responses/Chat: input_tokens INCLUDES cached_input_tokens;
-            # output_tokens INCLUDES reasoning_tokens. Never double-count.
+            # OpenAI Responses/Chat and normalized Gemini: input_tokens INCLUDES
+            # cached_input_tokens; output_tokens INCLUDES reasoning_tokens.
+            # Never double-count.
             if call.cached_input_tokens is None and call.raw_usage is not None:
                 # If raw_usage omitted cached details on an OpenAI call, stay honest if needed;
                 # cached defaults to 0 only when details explicitly reported or absent.

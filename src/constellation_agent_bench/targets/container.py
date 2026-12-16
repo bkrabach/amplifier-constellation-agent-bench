@@ -89,7 +89,7 @@ def main() -> int:
     origin = f"{scheme}://127.0.0.1:{port}"
     if base_url_suffix is not None:
         resolved_base = origin + base_url_suffix
-    elif provider == "anthropic":
+    elif provider in ("anthropic", "gemini"):
         resolved_base = origin
     else:
         resolved_base = origin + "/v1"
@@ -113,6 +113,8 @@ def main() -> int:
         child_env[base_url_env] = resolved_base
     elif provider == "anthropic":
         child_env["ANTHROPIC_BASE_URL"] = resolved_base
+    elif provider == "gemini":
+        child_env["GOOGLE_GEMINI_BASE_URL"] = origin
     else:
         child_env["OPENAI_BASE_URL"] = resolved_base
 

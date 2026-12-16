@@ -4,13 +4,14 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import re
 import secrets
 import time
 import uuid
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlsplit
+from urllib.parse import parse_qsl, urlencode, urlsplit
 
 import aiohttp
 from aiohttp import web
@@ -36,6 +37,7 @@ DEFAULT_ALLOWLIST_PATHS: dict[str, tuple[str, ...]] = {
 # upstream with full trial-token auth, without consuming inference budget or emitting billed calls.
 DEFAULT_UTILITY_PATHS: dict[str, tuple[str, ...]] = {
     "anthropic": ("/v1/messages/count_tokens", "/messages/count_tokens"),
+    "gemini": ("/v1beta/models", "/v1/models"),
 }
 
 _STRIP_REQUEST_HEADERS = frozenset({
@@ -61,7 +63,7 @@ _STRIP_RESPONSE_HEADERS = frozenset({
 })
 
 
-def parse_wire_request_params(body_bytes: bytes) -> ObservedWireParams:
+def parse_wire_request_params(body_bytes: bytes, endpoint_path: str = "") -> ObservedWireParams:
     """Extract requested model, effort/thinking, max_output_tokens, temperature, and tool count."""
     if not body_bytes or len(body_bytes) > 4 * 1024 * 1024:
         return ObservedWireParams()
@@ -73,6 +75,13 @@ def parse_wire_request_params(body_bytes: bytes) -> ObservedWireParams:
         return ObservedWireParams()
 
     req_model = payload.get("model") if isinstance(payload.get("model"), str) else None
+    if req_model is None:
+        match = re.fullmatch(
+            r"/v1(?:beta)?/models/([^/:]+):(?:streamGenerateContent|generateContent|countTokens)",
+            urlsplit(endpoint_path).path,
+        )
+        if match:
+            req_model = match[1]
 
     effort: str | None = None
     reasoning = payload.get("reasoning")
@@ -88,12 +97,27 @@ def parse_wire_request_params(body_bytes: bytes) -> ObservedWireParams:
             budget = thinking.get("budget_tokens")
             effort = f"{thinking['type']}:{budget}" if isinstance(budget, int) else thinking["type"]
 
+    generation = payload.get("generationConfig")
+    if not isinstance(generation, dict):
+        generation = {}
+    thinking = generation.get("thinkingConfig")
+    if effort is None and isinstance(thinking, dict):
+        level = thinking.get("thinkingLevel", thinking.get("thinking_level"))
+        if isinstance(level, str):
+            effort = level.lower()
+        else:
+            budget = _int_or_none(thinking.get("thinkingBudget"))
+            if budget is not None:
+                effort = f"budget:{budget}"
+
     max_out = payload.get("max_output_tokens")
     if not isinstance(max_out, int) or isinstance(max_out, bool):
         alt = payload.get("max_tokens") or payload.get("max_completion_tokens")
         max_out = alt if isinstance(alt, int) and not isinstance(alt, bool) else None
+    if max_out is None:
+        max_out = _int_or_none(generation.get("maxOutputTokens"))
 
-    temp = payload.get("temperature")
+    temp = payload.get("temperature", generation.get("temperature"))
     if not isinstance(temp, (int, float)) or isinstance(temp, bool):
         temp = None
     else:
@@ -101,6 +125,13 @@ def parse_wire_request_params(body_bytes: bytes) -> ObservedWireParams:
 
     tools = payload.get("tools")
     tool_count = len(tools) if isinstance(tools, list) else 0
+    if isinstance(tools, list):
+        declarations = [
+            t["functionDeclarations"] for t in tools
+            if isinstance(t, dict) and isinstance(t.get("functionDeclarations"), list)
+        ]
+        if declarations:
+            tool_count = sum(len(d) for d in declarations)
 
     return ObservedWireParams(
         requested_model=req_model,
@@ -154,9 +185,38 @@ def _extract_usage_from_dict(provider: str, obj: dict[str, Any]) -> dict[str, An
         if isinstance(delta, dict) and isinstance(delta.get("stop_reason"), str):
             out["stop_reason"] = delta["stop_reason"]
 
+    if provider == "gemini":
+        usage = obj.get("usageMetadata")
+        candidates = obj.get("candidates")
+        if isinstance(candidates, list) and candidates and isinstance(candidates[0], dict):
+            finish = candidates[0].get("finishReason")
+            if isinstance(finish, str):
+                out["stop_reason"] = finish.lower()
+
     if isinstance(usage, dict):
         out["raw_usage"] = usage
-        if provider == "anthropic":
+        if provider == "gemini":
+            inp = _int_or_none(usage.get("promptTokenCount"))
+            cached = _int_or_none(usage.get("cachedContentTokenCount"))
+            reasoning = _int_or_none(usage.get("thoughtsTokenCount"))
+            candidates = _int_or_none(usage.get("candidatesTokenCount"))
+            # Gemini reports thoughts separately from candidates, but bills both as output.
+            # Normalize to inclusive output once, so pricing never adds reasoning again.
+            outp = candidates + (reasoning or 0) if candidates is not None else None
+            tot = _int_or_none(usage.get("totalTokenCount"))
+            if inp is not None:
+                out["input_tokens"] = inp
+            if cached is not None:
+                out["cached_input_tokens"] = cached
+            if reasoning is not None:
+                out["reasoning_tokens"] = reasoning
+            if outp is not None:
+                out["output_tokens"] = outp
+            if tot is not None:
+                out["total_tokens"] = tot
+            elif inp is not None and outp is not None:
+                out["total_tokens"] = inp + outp
+        elif provider == "anthropic":
             inp = _int_or_none(usage.get("input_tokens"))
             cached = _int_or_none(usage.get("cache_read_input_tokens"))
             cwrite = _int_or_none(usage.get("cache_creation_input_tokens"))
@@ -254,6 +314,8 @@ class _StreamShadowParser:
             self.raw_usage.update(extracted.pop("raw_usage"))
         self.fields.update(extracted)
         if "stop_reason" in extracted and self.provider != "anthropic":
+            if self.provider == "gemini":
+                self.saw_terminal = True
             # Chat completions stream emits finish_reason on terminal chunk
             if ev_type == "" and obj.get("choices"):
                 self.saw_terminal = True
@@ -280,6 +342,12 @@ class _StreamShadowParser:
                 cached = self.fields.get("cached_input_tokens") or 0
                 cwrite = self.fields.get("cache_write_tokens") or 0
                 self.fields["total_tokens"] = inp + cached + cwrite + outp
+        elif self.provider == "gemini" and self.raw_usage:
+            # Usage chunks are cumulative snapshots, not deltas; merge partial metadata
+            # before normalizing so thoughts/candidates on different chunks are counted once.
+            extracted = _extract_usage_from_dict("gemini", {"usageMetadata": self.raw_usage})
+            extracted.pop("raw_usage", None)
+            self.fields.update(extracted)
         return self.fields, (self.raw_usage or None), self.saw_terminal
 
 
@@ -330,11 +398,18 @@ class MeteringProxy:
     def _is_path_allowed(self, path: str, raw_target: str = "") -> bool:
         if ".." in path.split("/") or "%2e" in raw_target.lower() or "%2f" in raw_target.lower():
             return False
-        return any(path == p or path.startswith(p) for p in self.allowed_paths)
+        # Gemini's SDK discovers model windows before inference. Only these exact
+        # collection paths (not arbitrary GET endpoints) are free catalog utilities.
+        gemini_catalog = (
+            self.config.provider == "gemini"
+            and path in DEFAULT_UTILITY_PATHS["gemini"]
+            and (path + "/" in self.allowed_paths or path in self.allowed_paths)
+        )
+        return gemini_catalog or any(path == p or path.startswith(p) for p in self.allowed_paths)
 
     def _is_utility_path(self, path: str) -> bool:
         util_paths = DEFAULT_UTILITY_PATHS.get(self.config.provider, ())
-        return path in util_paths
+        return path in util_paths or (self.config.provider == "gemini" and path.endswith(":countTokens"))
 
     def _build_upstream_url(self, request: web.Request) -> str:
         rel_path = request.path
@@ -344,8 +419,10 @@ class MeteringProxy:
             upstream_url = f"{self._upstream_origin}{rel_path}"
         else:
             upstream_url = f"{self._upstream_origin}{self._upstream_base_path}{rel_path}"
-        if request.query_string:
-            upstream_url = f"{upstream_url}?{request.query_string}"
+        # Trial query credentials must never be forwarded (including duplicate/encoded keys).
+        query = urlencode([(k, v) for k, v in parse_qsl(request.query_string, keep_blank_values=True) if k != "key"])
+        if query:
+            upstream_url = f"{upstream_url}?{query}"
         return upstream_url
 
     async def _forward_utility(self, request: web.Request, body: bytes) -> web.StreamResponse:
@@ -373,6 +450,10 @@ class MeteringProxy:
             val = request.headers.get(header)
             if val is not None and secrets.compare_digest(val.strip(), self.trial_token):
                 return True
+        if self.config.provider == "gemini":
+            for val in request.query.getall("key", []):
+                if secrets.compare_digest(val, self.trial_token):
+                    return True
         return False
 
     def _upstream_headers(self, request: web.Request) -> dict[str, str]:
@@ -443,7 +524,9 @@ class MeteringProxy:
         call_id = f"call-{uuid.uuid4().hex[:12]}"
         path = request.path
 
-        if request.method != "POST" or not self._is_path_allowed(path, request.raw_path):
+        gemini_catalog = self.config.provider == "gemini" and path in DEFAULT_UTILITY_PATHS["gemini"]
+        allowed_method = "GET" if gemini_catalog else "POST"
+        if request.method != allowed_method or not self._is_path_allowed(path, request.raw_path):
             return web.json_response(
                 {"error": {"type": "bench_proxy_forbidden", "message": "Disallowed method or endpoint path"}},
                 status=403,
@@ -459,7 +542,7 @@ class MeteringProxy:
         if self._is_utility_path(path):
             return await self._forward_utility(request, body)
 
-        wire = parse_wire_request_params(body)
+        wire = parse_wire_request_params(body, endpoint_path=path)
 
         async with self._lock:
             violation, reserved_usd = self._reserve_budget_locked(wire, len(body))

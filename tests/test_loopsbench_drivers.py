@@ -37,11 +37,15 @@ assert "AMBIENT_SECRET" not in os.environ
 if "AMPLIFIER_AGENT_CONFIG" in os.environ:
     config = json.loads(Path(os.environ["AMPLIFIER_AGENT_CONFIG"]).read_text())
     anthropic = config["provider"] == "anthropic"
-    base = os.environ["ANTHROPIC_BASE_URL" if anthropic else "OPENAI_BASE_URL"]
-    token = os.environ["ANTHROPIC_API_KEY" if anthropic else "OPENAI_API_KEY"]
+    gemini = config["provider"] == "gemini"
+    base = os.environ["GOOGLE_GEMINI_BASE_URL" if gemini else "ANTHROPIC_BASE_URL" if anthropic else "OPENAI_BASE_URL"]
+    token = os.environ["GOOGLE_API_KEY" if gemini else "ANTHROPIC_API_KEY" if anthropic else "OPENAI_API_KEY"]
+    if gemini:
+        assert os.environ["GEMINI_API_KEY"] == token and not base.endswith("/v1")
     max_out = config["extra_request_params"][config["provider"]]["max_tokens" if anthropic else "max_output_tokens"]
     effort = config["reasoning_effort"]
 else:
+    gemini = False
     home = sys.argv[sys.argv.index("--home")+1] if "--home" in sys.argv else os.environ["CONSTELLATION_CODE_AGENT_HOME"]
     config = json.loads((Path(home)/"config.json").read_text())
     anthropic = config["model"]["kind"] == "anthropic-messages"
@@ -90,6 +94,11 @@ for line in sys.stdin:
             headers = {"x-api-key": token}
             payload.update(max_tokens=max_out, output_config={"effort": effort},
                            messages=[{"role": "user", "content": instruction}])
+        elif gemini:
+            url = base + "/v1beta/models/" + config["model"] + ":generateContent"
+            headers = {"x-goog-api-key": token}
+            payload = {"generationConfig": {"maxOutputTokens": max_out, "thinkingConfig": {"thinkingLevel": effort.upper()}},
+                       "contents": [{"role": "user", "parts": [{"text": instruction}]}]}
         else:
             url = base + "/responses"
             headers = {"Authorization": "Bearer " + token}
@@ -205,18 +214,27 @@ async def test_code_agent_model_overlay_cannot_replace_proxy_credentials(tmp_pat
 
 
 @pytest.mark.parametrize("target_type,provider", [("code-agent", "openai"), ("code-agent", "anthropic"),
-                                               ("amplifier-agent", "anthropic")])
+                                               ("amplifier-agent", "anthropic"), ("amplifier-agent", "gemini")])
 async def test_loopsbench_acp_metering_verdict_and_reuse(tmp_path, monkeypatch, mini_agent, target_type, provider):
     canary = "sk-host-canary-" + provider
     monkeypatch.setenv("OPENAI_API_KEY", canary)
     monkeypatch.setenv("ANTHROPIC_API_KEY", canary)
+    monkeypatch.setenv("GOOGLE_API_KEY", canary)
+    monkeypatch.setenv("GEMINI_API_KEY", canary)
     monkeypatch.setenv("AMBIENT_SECRET", canary)
     seen: list[tuple[str, dict, str | None]] = []
 
     async def upstream(request):
         body = await request.json()
         key = request.headers.get("x-api-key") if provider == "anthropic" else request.headers.get("Authorization")
+        if provider == "gemini":
+            key = request.headers.get("x-goog-api-key")
         seen.append((request.path, body, key))
+        if provider == "gemini":
+            return web.json_response({
+                "candidates": [{"finishReason": "STOP", "content": {"role": "model", "parts": [{"text": "ok"}]}}],
+                "usageMetadata": {"promptTokenCount": 120, "candidatesTokenCount": 10, "thoughtsTokenCount": 5},
+            })
         if provider == "anthropic":
             return web.json_response({
                 "id": "msg_fixture", "type": "message", "model": body["model"], "stop_reason": "end_turn",
@@ -259,11 +277,16 @@ async def test_loopsbench_acp_metering_verdict_and_reuse(tmp_path, monkeypatch, 
         assert (ws / "solution.txt").read_text() == instruction
         assert len(seen) == 1
         path, body, upstream_key = seen[0]
-        assert path == ("/v1/messages" if provider == "anthropic" else "/v1/responses")
-        assert upstream_key == (canary if provider == "anthropic" else "Bearer " + canary)
-        assert body["model"] == "fixture-model"
+        paths = {"anthropic": "/v1/messages", "openai": "/v1/responses",
+                 "gemini": "/v1beta/models/fixture-model:generateContent"}
+        assert path == paths[provider]
+        assert upstream_key == ("Bearer " + canary if provider == "openai" else canary)
+        if provider != "gemini":
+            assert body["model"] == "fixture-model"
         if provider == "anthropic":
             assert body["max_tokens"] == 16384 and body["output_config"] == {"effort": "medium"}
+        elif provider == "gemini":
+            assert body["generationConfig"] == {"maxOutputTokens": 16384, "thinkingConfig": {"thinkingLevel": "MEDIUM"}}
         else:
             assert body["max_output_tokens"] == 16384 and body["reasoning"] == {"effort": "medium"}
         assert canary not in "\n".join(tmux.commands)

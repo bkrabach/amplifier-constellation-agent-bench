@@ -1283,3 +1283,212 @@ async def test_real_local_amplifier_agent_acp_anthropic_container_preflight(tmp_
             assert rcpt.cleanup_status == "confirmed"
         await proxy.stop()
         await up_runner.cleanup()
+
+
+async def test_real_local_amplifier_agent_acp_gemini_container_preflight(tmp_path: Path):
+    """Real amplifier-agent ACP + pinned Docker image, but a local synthetic Gemini upstream ($0)."""
+    import shutil
+    import uuid
+    from constellation_agent_bench.meter import MeteringProxy, MeteringProxyConfig
+    from constellation_agent_bench.models import PricingTable
+
+    configured_bin = os.environ.get("BENCH_AMPLIFIER_AGENT_BIN")
+    configured_img = os.environ.get("BENCH_AMPLIFIER_AGENT_IMAGE")
+    if not configured_bin or not configured_img:
+        pytest.skip("Set BENCH_AMPLIFIER_AGENT_BIN and BENCH_AMPLIFIER_AGENT_IMAGE for Gemini Docker preflight")
+    assert Path(configured_bin).is_file() and shutil.which("docker"), "Configured Gemini preflight dependencies missing"
+
+    canary_key = "synthetic-gemini-host-only-preflight-canary"
+    seen: list[dict] = []
+
+    async def synth_gemini(request: web.Request) -> web.StreamResponse:
+        body = await request.json() if request.can_read_body else {}
+        seen.append({
+            "path": request.path, "query": dict(request.query), "body": body,
+            "key": request.headers.get("x-goog-api-key"),
+        })
+        if request.method == "GET" and request.path == "/v1beta/models":
+            return web.json_response({"models": [{
+                "name": "models/gemini-4-neon", "displayName": "Synthetic Gemini",
+                "inputTokenLimit": 1048576, "outputTokenLimit": 65536,
+                "supportedGenerationMethods": ["generateContent", "streamGenerateContent", "countTokens"],
+                "thinking": True,
+            }]})
+        if request.path.endswith(":countTokens"):
+            return web.json_response({"totalTokens": 120})
+        assert request.path == "/v1beta/models/gemini-4-neon:streamGenerateContent"
+        assert dict(request.query) == {"alt": "sse"}
+        resp = web.StreamResponse(headers={"Content-Type": "text/event-stream"})
+        await resp.prepare(request)
+        events = [
+            {"candidates": [{"index": 0, "content": {
+                "role": "model", "parts": [{"text": "GEMINI_CONTAINER_OK"}],
+            }}]},
+            {
+                "candidates": [{"index": 0, "finishReason": "STOP"}],
+                "usageMetadata": {
+                    "promptTokenCount": 120, "cachedContentTokenCount": 20,
+                    "candidatesTokenCount": 15, "thoughtsTokenCount": 5, "totalTokenCount": 140,
+                },
+            },
+        ]
+        for event in events:
+            await resp.write(f"data: {json.dumps(event)}\n\n".encode())
+        await resp.write_eof()
+        return resp
+
+    up_app = web.Application()
+    up_app.router.add_route("*", "/{tail:.*}", synth_gemini)
+    up_runner = web.AppRunner(up_app, access_log=None)
+    await up_runner.setup()
+    up_site = web.TCPSite(up_runner, "127.0.0.1", 0)
+    await up_site.start()
+    up_port = up_site._server.sockets[0].getsockname()[1]  # type: ignore[union-attr]
+    budget = BudgetSpec(timeout_seconds=45, max_calls=1, max_output_tokens=16384, max_cost_usd=0.50)
+    proxy = MeteringProxy(MeteringProxyConfig(
+        provider="gemini", upstream_base_url=f"http://127.0.0.1:{up_port}", upstream_api_key=canary_key,
+        meter_jsonl_path=tmp_path / "meter-gemini.jsonl", ci_events_path=tmp_path / "ci_events.jsonl",
+        pricing=PricingTable.default(), budget=budget,
+    ))
+    driver = get_driver("amplifier-agent")
+    spec = TargetSpec(
+        id="preflight-aa-gemini-container", agent_type="amplifier-agent",
+        provider="gemini", model="gemini-4-neon", effort="medium",
+        executable=configured_bin, container_image=configured_img,
+    )
+    ws = tmp_path / "ws"
+    ws.mkdir(mode=0o700)
+    home = tmp_path / "home"
+    prov = None
+    try:
+        proxy_url = await proxy.start()
+        prov = await driver.provision(ProvisionContext(
+            attempt_id="preflight-aa-gemini-" + uuid.uuid4().hex,
+            spec=spec, budget=budget, surface=LocalWorkspaceSurface(workspace_dir=ws),
+            home_dir=home, proxy_url=proxy_url, trial_token=proxy.trial_token,
+        ))
+        assert prov.identity.isolation_tier == "container_isolated"
+        assert prov.identity.engine_version == "0.31.3"
+        assert "--network=none" in prov.command and "--read-only" in prov.command
+        assert canary_key not in json.dumps(prov.env) + json.dumps(prov.command)
+        outcome = await driver.run_prompt(prov, "Reply with GEMINI_CONTAINER_OK only.", timeout_seconds=45)
+        assert outcome.status == "completed", outcome.error or outcome
+        assert "GEMINI_CONTAINER_OK" in outcome.output_text
+        inference = [r for r in seen if r["path"].endswith(":streamGenerateContent")]
+        assert len(inference) == 1
+        assert all(r["key"] == canary_key and "key" not in r["query"] for r in seen)
+        generation = inference[0]["body"]["generationConfig"]
+        assert generation["maxOutputTokens"] == 16384
+        thinking = generation["thinkingConfig"]
+        level = thinking.get("thinkingLevel", thinking.get("thinking_level"))
+        assert isinstance(level, str) and level.lower() == "medium", generation
+        assert "model" not in inference[0]["body"]  # Model must come from the URL path.
+        summary = proxy.summary(
+            declared_model="gemini-4-neon", declared_effort="medium", declared_max_output_tokens=16384,
+        )
+        assert summary.call_count == summary.completed_calls == 1
+        assert summary.observed_models == ("gemini-4-neon",)
+        assert summary.observed_efforts == ("medium",)
+        assert summary.observed_max_output_tokens == (16384,)
+        assert summary.wire_mismatches == ()
+        assert (summary.input_tokens, summary.cached_input_tokens) == (120, 20)
+        assert (summary.output_tokens, summary.reasoning_tokens, summary.total_tokens) == (20, 5, 140)
+        assert summary.full_cost_usd == pytest.approx(0.000444)
+        assert proxy.calls[0].stop_reason == "stop"
+        # Scan actual target home/session persistence, workspace, canonical meter, CI and outcome.
+        for root in (home, ws):
+            for path in root.rglob("*"):
+                if path.is_file():
+                    assert canary_key.encode() not in path.read_bytes(), path
+        for path in (tmp_path / "meter-gemini.jsonl", tmp_path / "ci_events.jsonl"):
+            assert canary_key not in path.read_text()
+            assert proxy.trial_token not in path.read_text()
+        assert canary_key not in json.dumps(outcome.metadata) + outcome.output_text
+        print(json.dumps({
+            "path": inference[0]["path"], "query": inference[0]["query"],
+            "generationConfig": generation, "summary": summary.to_dict(),
+        }, sort_keys=True))
+    finally:
+        try:
+            if prov is not None:
+                rcpt = await driver.teardown(prov)
+                assert rcpt.cleanup_status == "confirmed"
+                chk = subprocess.run(
+                    ["docker", "container", "inspect", prov.extra["container_name"]],
+                    capture_output=True, text=True, timeout=10,
+                )
+                assert chk.returncode != 0 and "No such container" in chk.stderr
+                assert not home.exists()
+                print(json.dumps({"container": prov.extra["container_name"], "cleanup_status": rcpt.cleanup_status}))
+        finally:
+            await proxy.stop()
+            await up_runner.cleanup()
+
+
+@pytest.mark.parametrize("container", [False, True])
+async def test_amplifier_agent_gemini_provision_uses_dummy_keys_and_origin(tmp_path, monkeypatch, container):
+    from constellation_agent_bench.targets import amplifier_agent as aa_mod
+
+    for key in ("GOOGLE_API_KEY", "GEMINI_API_KEY", "GOOGLE_GEMINI_BASE_URL"):
+        monkeypatch.setenv(key, "ambient-canary-must-not-leak")
+    fake_exe = tmp_path / "amplifier-agent-acp"
+    fake_exe.write_text("#!/bin/sh\nexit 0\n")
+    fake_exe.chmod(0o755)
+    if container:
+        monkeypatch.setattr(aa_mod, "verify_docker_image_digest", lambda _: True)
+        monkeypatch.setattr(aa_mod.shutil, "which", lambda _: "/usr/bin/docker")
+        monkeypatch.setattr(aa_mod, "remove_docker_container", lambda _: (True, None))
+    ws = tmp_path / "ws"
+    ws.mkdir()
+    driver = get_driver("amplifier-agent")
+    target = await driver.provision(ProvisionContext(
+        attempt_id="gemini-portable", spec=TargetSpec(
+            id="gemini", agent_type="amplifier-agent", provider="gemini", model="gemini-4-neon",
+            effort="medium", executable=str(fake_exe),
+            container_image=("sha256:" + "a" * 64) if container else None,
+        ),
+        budget=BudgetSpec(max_output_tokens=16384), surface=LocalWorkspaceSurface(workspace_dir=ws),
+        home_dir=tmp_path / "home", proxy_url="http://127.0.0.1:12345/", trial_token="bench-trial-dummy",
+    ))
+    try:
+        config = json.loads((target.home_dir / "agent/config.json").read_text())
+        assert config["extra_request_params"] == {"gemini": {"max_output_tokens": 16384}}
+        assert config["reasoning_effort"] == "medium"
+        if container:
+            assert "GOOGLE_API_KEY=bench-trial-dummy" in target.command
+            assert "GEMINI_API_KEY=bench-trial-dummy" in target.command
+            assert "CBENCH_BASE_URL_ENV=GOOGLE_GEMINI_BASE_URL" in target.command
+            assert "CBENCH_BASE_URL_SUFFIX=" in target.command
+        else:
+            assert target.env["GOOGLE_API_KEY"] == target.env["GEMINI_API_KEY"] == "bench-trial-dummy"
+            assert target.env["GOOGLE_GEMINI_BASE_URL"] == "http://127.0.0.1:12345"
+        assert "ambient-canary" not in json.dumps(target.command) + json.dumps(target.env)
+    finally:
+        assert (await driver.teardown(target)).cleanup_status == "confirmed"
+
+
+async def test_gemini_container_bootstrap_defaults_to_origin(tmp_path):
+    import sys
+    from constellation_agent_bench.targets.container import write_container_bootstrap
+
+    bootstrap = write_container_bootstrap(tmp_path / "runtime")
+    # Run the actual bootstrap without Docker; only replace the container's fixed cwd.
+    script = bootstrap.read_text().replace('cwd="/workspace"', f"cwd={str(tmp_path)!r}")
+    env = {
+        "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
+        "CBENCH_PROXY_SOCK": str(tmp_path / "unused.sock"),
+        "CBENCH_PROXY_PROVIDER": "gemini",
+        "CBENCH_AGENT_CMD_JSON": json.dumps([
+            sys.executable, "-c",
+            "import os; from urllib.parse import urlsplit; "
+            "url = urlsplit(os.environ['GOOGLE_GEMINI_BASE_URL']); "
+            "assert url.scheme == 'http' and url.hostname == '127.0.0.1' and url.port; "
+            "assert url.path == ''; assert 'OPENAI_BASE_URL' not in os.environ; print('GEMINI_ORIGIN_OK')",
+        ]),
+    }
+    proc = await asyncio.create_subprocess_exec(
+        sys.executable, "-c", script, env=env, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
+    )
+    out, err = await asyncio.wait_for(proc.communicate(), timeout=10)
+    assert proc.returncode == 0, err.decode()
+    assert b"GEMINI_ORIGIN_OK" in out
