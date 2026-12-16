@@ -14,6 +14,7 @@ from ..models import (
     TargetRunOutcome,
     TargetSpec,
     TeardownReceipt,
+    TmuxContainerSurface,
     sha256_json,
 )
 from .base import (
@@ -33,6 +34,7 @@ from .container import (
     verify_docker_image_digest,
     write_container_bootstrap,
 )
+from .tmux_acp import provision_tmux, run_tmux_prompt, teardown_tmux, tmux_command, tmux_identity, tmux_root
 
 
 class AmplifierAgentDriver:
@@ -42,7 +44,10 @@ class AmplifierAgentDriver:
     driver_version = "amplifier-agent-driver/2"
 
     def supports_surface(self, surface_kind: str) -> bool:
-        return surface_kind == "local_workspace"
+        return surface_kind in ("local_workspace", "tmux_container")
+
+    def inspect_tmux_engine(self, spec: TargetSpec) -> EngineIdentity:
+        return tmux_identity(spec, self.driver_version, tmux_command(spec, ["amplifier-agent-acp"]))
 
     def _container_overlay(self, spec: TargetSpec) -> dict[str, Any]:
         raw = spec.config_overlay.get("container")
@@ -272,8 +277,10 @@ class AmplifierAgentDriver:
             raise
 
     async def provision(self, ctx: ProvisionContext) -> ProvisionedTarget:
+        if isinstance(ctx.surface, TmuxContainerSurface):
+            return await self._provision_tmux(ctx)
         if not isinstance(ctx.surface, LocalWorkspaceSurface):
-            raise ValueError("amplifier-agent driver currently requires LocalWorkspaceSurface")
+            raise ValueError("amplifier-agent driver requires LocalWorkspaceSurface or TmuxContainerSurface")
 
         ctx.home_dir.mkdir(parents=True, exist_ok=True)
         os.chmod(ctx.home_dir, 0o700)
@@ -334,9 +341,32 @@ class AmplifierAgentDriver:
             extra={"agent_home": agent_home},
         )
 
+    async def _provision_tmux(self, ctx: ProvisionContext) -> ProvisionedTarget:
+        root = tmux_root(ctx.attempt_id)
+        agent_home = root + "/agent"
+        config = self._build_agent_config(ctx, agent_home + "/sessions")
+        env = {
+            "HOME": agent_home, "XDG_CONFIG_HOME": agent_home + "/.config",
+            "XDG_DATA_HOME": agent_home + "/.local/share", "XDG_CACHE_HOME": agent_home + "/.cache",
+            "PYTHONDONTWRITEBYTECODE": "1", "AMPLIFIER_AGENT_CONFIG": agent_home + "/config.json",
+        }
+        if ctx.spec.provider == "anthropic":
+            env.update(ANTHROPIC_API_KEY=ctx.trial_token, ANTHROPIC_BASE_URL=ctx.proxy_url.rstrip("/"))
+        else:
+            env.update(OPENAI_API_KEY=ctx.trial_token, OPENAI_BASE_URL=ctx.proxy_url.rstrip("/") + "/v1")
+        command = tmux_command(ctx.spec, ["amplifier-agent-acp"])
+        if isinstance(ctx.spec.config_overlay.get("extra_args"), list):
+            command.extend(str(a) for a in ctx.spec.config_overlay["extra_args"])
+        return await provision_tmux(
+            ctx, identity=self.inspect_tmux_engine(ctx.spec), command=command,
+            files={"agent/config.json": json.dumps(config), "agent/sessions/.keep": ""}, env=env,
+        )
+
     async def run_prompt(
         self, target: ProvisionedTarget, instruction: str, timeout_seconds: float
     ) -> TargetRunOutcome:
+        if isinstance(target.surface, TmuxContainerSurface):
+            return await run_tmux_prompt(target, instruction, timeout_seconds)
         assert target.command is not None and target.cwd is not None
         return await run_acp_stdio_prompt(
             target.command,
@@ -348,6 +378,8 @@ class AmplifierAgentDriver:
         )
 
     async def teardown(self, target: ProvisionedTarget) -> TeardownReceipt:
+        if isinstance(target.surface, TmuxContainerSurface):
+            return await teardown_tmux(target)
         errors: list[str] = []
         removed: list[str] = []
 

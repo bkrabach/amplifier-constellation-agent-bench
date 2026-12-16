@@ -68,7 +68,8 @@ def loopsbench_fingerprint(
     rep_index: int = 0,
 ) -> TrialFingerprint:
     driver = get_driver(spec.agent_type)
-    identity = driver.inspect_engine(spec)
+    inspect_tmux = getattr(driver, "inspect_tmux_engine", None)
+    identity = inspect_tmux(spec) if inspect_tmux is not None else driver.inspect_engine(spec)
     return TrialFingerprint(
         suite="loopsbench",
         task_id=task_id,
@@ -281,7 +282,9 @@ class ConstellationBenchAgent(_LB_BaseAgent):  # type: ignore[misc]
                 )
             )
             proxy_url = await proxy.start()
-            surface = TmuxContainerSurface(session=session)
+            surface = TmuxContainerSurface(
+                session=session, workdir=str(self.spec.config_overlay.get("tmux_workdir", "/workspace"))
+            )
             ctx = ProvisionContext(
                 attempt_id=attempt_id or "ephemeral",
                 spec=self.spec,

@@ -62,12 +62,45 @@ uv pip install --python .venv/bin/python -e ".[dev]"
 | Driver (`agent_type`) | `local_workspace` | `tmux_container` (LoopsBench) | Isolation tier | Verification status |
 | --- | --- | --- | --- | --- |
 | `fixture` | Supported | Supported | Configurable (`same_uid_process` default) | Full E2E + LoopsBench adapter contract tests |
-| `code-agent` | Supported | Planned (fails fast) | `container_isolated` (when immutable `worker_image` + `coding_image` `sha256:...` digests are verified in Docker) or `same_uid_process` | Provision + `check` + real ACP `initialize` smoke (`BENCH_CODE_AGENT_BIN`) + live workspace trials |
-| `amplifier-agent` | Supported | Planned (fails fast) | `container_isolated` (when immutable `container_image` `sha256:...` digest is verified in Docker; runs `--network=none` + `--read-only` bridged exclusively to host `MeteringProxy` via `0600` Unix socket) or `same_uid_process` | Provision + UDS/TLS bridge tests + real zero-cost ACP wire preflight (`BENCH_AMPLIFIER_AGENT_BIN`, `BENCH_AMPLIFIER_AGENT_IMAGE`) |
+| `code-agent` | Supported | Supported | `container_isolated` (when immutable `worker_image` + `coding_image` `sha256:...` digests are verified in Docker) or `same_uid_process` | Provision + `check` + real ACP `initialize` smoke (`BENCH_CODE_AGENT_BIN`) + live workspace trials + synthetic tmux ACP E2E |
+| `amplifier-agent` | Supported | Supported | `container_isolated` (when immutable `container_image` `sha256:...` digest is verified in Docker; runs `--network=none` + `--read-only` bridged exclusively to host `MeteringProxy` via `0600` Unix socket) or `same_uid_process` | Provision + UDS/TLS bridge tests + real zero-cost ACP wire preflight (`BENCH_AMPLIFIER_AGENT_BIN`, `BENCH_AMPLIFIER_AGENT_IMAGE`) + synthetic tmux ACP E2E |
 | `native` | Supported | Planned (fails fast) | `container_isolated` (when immutable `container_image` `sha256:...` digest is verified in Docker; `--network=none` + `--read-only` + two-cert TLS over UDS + templated `runtime.json`) or `same_uid_process` | Provision + TLS/CA + container template/UDS round-trip + secret-free env tests |
 | `generic-acp` | Supported | Planned (fails fast) | `container_isolated` (via immutable `container_image` `sha256:...` digest) or `same_uid_process` | YAML-driven args/env/config templates + end-to-end ACP stdio + container tests |
 
 > **Security boundary note:** `same_uid_process` uses disposable `0700` homes and an environment allowlist, which prevents accidental leakage but is **not** an OS sandbox against a malicious or adversarial same-UID shell tool (which could read host-readable files such as `verifier/` or `/proc/<pid>/environ`). Use `require_isolation: container_isolated` with immutable `sha256:...` Docker image digests (e.g., `worker_image`/`coding_image` for `code-agent` and `container_image` for `amplifier-agent`) for apples-to-apples comparisons, untrusted code, or strict blind evaluations.
+
+### LoopsBench ACP drivers
+
+`code-agent` supports OpenAI Responses and Anthropic Messages (`anthropic-messages`,
+requiring a compatible code-agent release). Anthropic uses the proxy origin without
+an added `/v1`; OpenAI retains its `/v1` base URL. Optional `config_overlay.model`
+settings such as `transient_retries` and `timeout_seconds` are forwarded, but
+`api_key_file`, `api_key_env`, `api_key`, and `base_url` overrides are rejected.
+
+Both ACP drivers run inside the supplied `TmuxContainerSurface` at its `workdir`,
+never against a substitute host workspace. Install Python 3 and the agent in the
+LoopsBench image first, and ensure the session can reach the host metering proxy
+(including its loopback address, e.g. a shared network namespace or an explicit
+forward). This adapter does not create a network bridge or install packages.
+`executable` names an in-session executable; alternatively
+`config_overlay.tmux_command` is a complete argv list (no shell expansion).
+`config_overlay.tmux_workdir` overrides the default `/workspace` when the
+LoopsBench image uses a different authoritative working directory.
+For code-agent, a custom command must select the generated home via
+`CONSTELLATION_CODE_AGENT_HOME` (`/tmp/cbench-<safe_attempt_id>/engine`).
+The normal command receives `--home ... acp`. Tmux provisioning does not require
+`worker_image`; if supplied it is preserved in code-agent's config.
+
+The shared stdlib ACP client and per-trial dummy token/config live only in a
+private `/tmp/cbench-<safe_attempt_id>` session directory. Timeout/cancellation
+stops the owned ACP process group; teardown verifies remote directory absence and
+removes the disposable host home. A session must return command output from
+`send_keys(..., block=True)` or provide `capture_pane()`. Remote executable bytes
+and OS isolation are not host-attested: tmux identities conservatively report
+`same_uid_process`, separately from local Docker attestations, and fingerprint
+the command plus LoopsBench's supplied task image/harness identity.
+Synthetic tmux tests verify ACP, metering, cleanup, official verdict ingestion and
+settled-result reuse; they are not a live LoopsBench/model qualification.
 
 ## Architecture and documentation
 

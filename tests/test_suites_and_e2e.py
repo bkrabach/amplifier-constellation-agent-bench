@@ -353,7 +353,7 @@ def test_universal_loopsbench_adapter_contract_and_verdict_ingestion(tmp_path: P
     and post-run official verdict ingestion settles pending_external_verdict."""
     # Unsupported driver for TmuxContainerSurface must fail fast!
     with pytest.raises(ValueError, match="TmuxContainerSurface"):
-        ConstellationBenchAgent(target_type="code-agent", model="gpt-6.2-sol")
+        ConstellationBenchAgent(target_type="native", model="gpt-6.2-sol")
 
     # Run a local synthetic upstream in a background thread/loop via subprocess-free async bridge
     ws = tmp_path / "container_ws"
