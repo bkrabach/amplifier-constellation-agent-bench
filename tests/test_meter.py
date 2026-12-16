@@ -311,6 +311,92 @@ def test_gemini_thinking_only_max_tokens_bills_thoughts_as_output() -> None:
     assert extracted["total_tokens"] == 37064
 
 
+async def test_openai_responses_websocket_metering_and_budget(tmp_path: Path) -> None:
+    """MeteringProxy relays & meters OpenAI Responses WebSocket sessions without leaking real keys."""
+    seen_auth: list[str | None] = []
+
+    async def ws_upstream(request: web.Request) -> web.StreamResponse:
+        seen_auth.append(request.headers.get("Authorization"))
+        ws = web.WebSocketResponse()
+        await ws.prepare(request)
+        async for msg in ws:
+            if msg.type == aiohttp.WSMsgType.TEXT:
+                obj = json.loads(msg.data)
+                if obj.get("type") == "response.create":
+                    resp_obj = {
+                        "id": "resp_ws_test",
+                        "status": "completed",
+                        "model": obj.get("model", "gpt-6.3-astra"),
+                        "output": [],
+                        "usage": {
+                            "input_tokens": 1000,
+                            "output_tokens": 200,
+                            "total_tokens": 1200,
+                            "input_tokens_details": {"cached_tokens": 200},
+                            "output_tokens_details": {"reasoning_tokens": 50},
+                        },
+                    }
+                    await ws.send_json({"type": "response.completed", "response": resp_obj})
+        return ws
+
+    app = web.Application()
+    app.router.add_get("/v1/responses", ws_upstream)
+    up_runner = web.AppRunner(app)
+    await up_runner.setup()
+    up_site = web.TCPSite(up_runner, "127.0.0.1", 0)
+    await up_site.start()
+    up_port = up_site._server.sockets[0].getsockname()[1]
+
+    proxy = MeteringProxy(
+        MeteringProxyConfig(
+            provider="openai",
+            upstream_base_url=f"http://127.0.0.1:{up_port}/v1",
+            upstream_api_key=REAL_CANARY_KEY,
+            meter_jsonl_path=tmp_path / "meter.jsonl",
+            pricing=PricingTable.default(),
+            budget=BudgetSpec(max_calls=1, max_output_tokens=65536, max_cost_usd=2.0),
+        )
+    )
+    try:
+        proxy_url = await proxy.start()
+        ws_url = proxy_url.replace("http://", "ws://", 1) + "/v1/responses"
+        async with aiohttp.ClientSession() as client:
+            async with client.ws_connect(ws_url, headers={"Authorization": f"Bearer {proxy.trial_token}"}) as ws:
+                await ws.send_json({
+                    "type": "response.create",
+                    "model": "gpt-6.3-astra",
+                    "reasoning": {"effort": "medium"},
+                    "max_output_tokens": 65536,
+                    "input": [{"role": "user", "content": "hi"}],
+                })
+                first = await ws.receive_json()
+                assert first["type"] == "response.completed"
+                await ws.send_json({
+                    "type": "response.create",
+                    "model": "gpt-6.3-astra",
+                    "reasoning": {"effort": "medium"},
+                    "max_output_tokens": 65536,
+                    "input": [{"role": "user", "content": "second"}],
+                })
+                second = await ws.receive_json()
+                assert second["type"] == "error"
+                assert second["error"]["code"] == "bench_budget_exceeded"
+        assert seen_auth == [f"Bearer {REAL_CANARY_KEY}"]
+        assert proxy.budget_exceeded is True
+        summary = proxy.summary(
+            declared_model="gpt-6.3-astra", declared_effort="medium", declared_max_output_tokens=65536
+        )
+        assert summary.completed_calls == 1
+        assert summary.budget_exceeded_calls == 1
+        assert summary.wire_mismatches == ()
+        assert summary.input_tokens == 1000
+        assert summary.cached_input_tokens == 200
+        assert summary.output_tokens == 200
+    finally:
+        await proxy.stop()
+        await up_runner.cleanup()
+
+
 @pytest.mark.parametrize("version,operation", [
     ("v1", "generateContent"), ("v1beta", "streamGenerateContent"),
 ])

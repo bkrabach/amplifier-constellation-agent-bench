@@ -134,17 +134,84 @@ class NativeRuntimeDriver:
             notes=("Native runtime executes tools in-process/child-process; set container_image for OS sandbox.",),
         )
 
-    def _build_runtime_config(self, ctx: ProvisionContext, base_url: str, key_env_name: str) -> dict[str, Any]:
-        runtime_cfg: dict[str, Any] = {
-            "provider": ctx.spec.provider,
+    def _endpoint_suffix(self, provider: str) -> str:
+        if provider == "anthropic":
+            return "/v1/messages"
+        if provider == "gemini":
+            return "/v1beta"
+        return "/v1/responses"
+
+    def _build_runtime_config(
+        self,
+        ctx: ProvisionContext,
+        endpoint_url: str,
+        key_env_name: str,
+        *,
+        workspace_str: str,
+        tls_ca_file: str | None = None,
+    ) -> dict[str, Any]:
+        provider_block: dict[str, Any] = {
+            "kind": ctx.spec.provider,
+            "endpoint": endpoint_url,
             "model": ctx.spec.model,
             "api_key_env": key_env_name,
-            "base_url": base_url,
-            "max_output_tokens": ctx.budget.max_output_tokens or 16384,
             "reasoning_effort": ctx.spec.effort,
+            "auth": "auto",
+            "thinking_budget_tokens": None,
+            "api_version": None,
+            "tls_ca_file": tls_ca_file,
+            "allow_insecure_http": not ctx.spec.require_tls,
+            "mock_response": None,
         }
-        if isinstance(ctx.spec.config_overlay.get("runtime"), dict):
-            runtime_cfg.update(ctx.spec.config_overlay["runtime"])
+        if ctx.spec.provider in ("openai", "anthropic"):
+            provider_block["allow_unverified_model"] = True
+
+        limits_block: dict[str, Any] = {
+            "max_model_calls": ctx.budget.max_calls or 40,
+            "max_tool_calls": 300,
+            "max_output_tokens": ctx.budget.max_output_tokens or 16384,
+            "max_context_bytes": 3500000,
+            "turn_seconds": int(ctx.budget.timeout_seconds),
+            "provider_idle_seconds": max(300, int(ctx.budget.timeout_seconds)),
+            "command_seconds": 120,
+            "tool_output_bytes": 131072,
+            "max_parallel_turns": 1,
+        }
+        runtime_cfg: dict[str, Any] = {
+            "schema_version": 1,
+            "name": f"bench-native-{ctx.spec.id}",
+            "instructions": "",
+            "workspace": workspace_str,
+            "allow_client_system_prompt": False,
+            "provider": provider_block,
+            "limits": limits_block,
+            "mode": "workspace",
+            "command_network": "inherit" if ctx.spec.container_image is not None else "isolated",
+            "command_boundary": "container" if ctx.spec.container_image is not None else "workspace",
+            "context": {
+                "auto_compact": True,
+                "provider_compaction": True,
+                "compact_threshold_tokens": 100000,
+                "max_compactions_per_turn": 4,
+                "prompt_caching": True,
+                "retain_recent_turns": 3,
+                "archive_note_bytes": 8192,
+            },
+            "allowed_mcp_mutations": [],
+            "trusted_mcp_readonly_urls": [],
+            "allow_client_stdio_mcp": False,
+        }
+        overlay = ctx.spec.config_overlay.get("runtime")
+        if isinstance(overlay, dict):
+            for k, v in overlay.items():
+                if k == "provider" and isinstance(v, dict):
+                    runtime_cfg["provider"].update(v)
+                elif k == "limits" and isinstance(v, dict):
+                    runtime_cfg["limits"].update(v)
+                elif k == "context" and isinstance(v, dict):
+                    runtime_cfg["context"].update(v)
+                else:
+                    runtime_cfg[k] = v
         return runtime_cfg
 
     def _write_json_0600(self, path: Path, payload: dict[str, Any]) -> None:
@@ -168,9 +235,21 @@ class NativeRuntimeDriver:
         template_cfg_path = template_dir / "runtime.template.json"
         self._write_json_0600(
             template_cfg_path,
-            self._build_runtime_config(ctx, "{{CBENCH_PROXY_BASE_URL}}", key_env_name),
+            self._build_runtime_config(
+                ctx,
+                "{{CBENCH_PROXY_BASE_URL}}",
+                key_env_name,
+                workspace_str="/workspace",
+                tls_ca_file="/run/cbench/ca-bundle.pem" if ctx.ca_bundle_path is not None else None,
+            ),
         )
         os.chmod(template_cfg_path, 0o444)
+        boundary_marker_path = template_dir / "constellation-container.json"
+        self._write_json_0600(
+            boundary_marker_path,
+            {"services": [], "loopback_ports": [], "container_admin": True, "command_boundary": "container"},
+        )
+        os.chmod(boundary_marker_path, 0o444)
 
         bridge = HostUnixTcpBridge(ctx.proxy_url, ctx.home_dir / "sock")
         sock_path = await bridge.start()
@@ -184,6 +263,7 @@ class NativeRuntimeDriver:
                 f"{bridge.sock_dir}:/run/cbench/sock:rw",
                 f"{bootstrap_path}:/run/cbench/bootstrap.py:ro",
                 f"{template_cfg_path}:/run/cbench/runtime.template.json:ro",
+                f"{boundary_marker_path}:/etc/constellation-container.json:ro",
             ]
             container_env: dict[str, str] = {
                 "HOME": "/home/agent",
@@ -192,7 +272,7 @@ class NativeRuntimeDriver:
                 "CBENCH_PROXY_SCHEME": bridge.scheme,
                 "CBENCH_PROXY_PROVIDER": ctx.spec.provider,
                 "CBENCH_BASE_URL_ENV": "__NONE__",
-                "CBENCH_BASE_URL_SUFFIX": "/v1" if ctx.spec.provider == "openai" else "",
+                "CBENCH_BASE_URL_SUFFIX": self._endpoint_suffix(ctx.spec.provider),
                 "CBENCH_RENDER_SRC": "/run/cbench/runtime.template.json",
                 "CBENCH_RENDER_DST": "/home/agent/runtime/runtime.json",
             }
@@ -277,13 +357,17 @@ class NativeRuntimeDriver:
 
         exe = self._resolve_executable(ctx.spec)
         key_env_name = "BENCH_PROXY_API_KEY"
-        base_url = ctx.proxy_url.rstrip("/")
-        if ctx.spec.provider == "openai":
-            base_url = base_url + "/v1"
+        endpoint_url = ctx.proxy_url.rstrip("/") + self._endpoint_suffix(ctx.spec.provider)
 
         self._write_json_0600(
             runtime_home / "runtime.json",
-            self._build_runtime_config(ctx, base_url, key_env_name),
+            self._build_runtime_config(
+                ctx,
+                endpoint_url,
+                key_env_name,
+                workspace_str=str(workspace),
+                tls_ca_file=str(ctx.ca_bundle_path) if ctx.ca_bundle_path is not None else None,
+            ),
         )
 
         extra_env = {

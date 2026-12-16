@@ -107,11 +107,13 @@ def list_drivers() -> list[str]:
 
 
 class _BenchACPClient:
-    """Minimal ACP client that collects public text and denies interactive permission callbacks."""
+    """Minimal ACP client that collects public text and enforces the configured permission policy."""
 
-    def __init__(self) -> None:
+    def __init__(self, *, auto_approve_permissions: bool = False) -> None:
         self.chunks: list[str] = []
         self.update_count: int = 0
+        self.auto_approve_permissions = auto_approve_permissions
+        self.permission_requests: int = 0
 
     async def session_update(self, session_id: str, update: Any, **kwargs: Any) -> None:
         self.update_count += 1
@@ -121,9 +123,17 @@ class _BenchACPClient:
             self.chunks.append(content["text"])
 
     async def request_permission(self, options: Any = None, session_id: str | None = None, **kwargs: Any) -> Any:
-        # Uniform non-interactive policy across all drivers: refuse host-side callbacks.
         from acp.schema import RequestPermissionResponse
 
+        self.permission_requests += 1
+        if self.auto_approve_permissions and isinstance(options, list):
+            preferred = ("allow_always", "allow_once")
+            for want_kind in preferred:
+                for opt in options:
+                    kind = getattr(opt, "kind", None) if not isinstance(opt, dict) else opt.get("kind")
+                    opt_id = getattr(opt, "option_id", None) if not isinstance(opt, dict) else (opt.get("optionId") or opt.get("option_id"))
+                    if kind == want_kind and isinstance(opt_id, str) and opt_id:
+                        return RequestPermissionResponse(outcome={"outcome": "selected", "optionId": opt_id})
         return RequestPermissionResponse(outcome={"outcome": "cancelled"})
 
 
@@ -135,10 +145,14 @@ async def run_acp_stdio_prompt(
     instruction: str,
     timeout_seconds: float,
     session_cwd: str | None = None,
+    acp_mode: str | None = None,
+    acp_model: str | None = None,
+    acp_auth_method: str | None = None,
+    auto_approve_permissions: bool = False,
 ) -> TargetRunOutcome:
     """Execute one ACP initialize -> new_session -> prompt lifecycle over stdio."""
     started = time.monotonic()
-    client = _BenchACPClient()
+    client = _BenchACPClient(auto_approve_permissions=auto_approve_permissions)
     if not command:
         return TargetRunOutcome(status="infra_error", error="Empty ACP command")
 
@@ -154,10 +168,16 @@ async def run_acp_stdio_prompt(
                 "backend_name": getattr(agent_info, "name", None),
                 "backend_version": getattr(agent_info, "version", None),
             }
+            if acp_auth_method and hasattr(conn, "authenticate"):
+                await asyncio.wait_for(conn.authenticate(method_id=acp_auth_method), timeout=20.0)
             sess = await asyncio.wait_for(
                 conn.new_session(cwd=session_cwd or str(cwd), mcp_servers=[]), timeout=30.0
             )
             sid = sess.session_id
+            if acp_mode and hasattr(conn, "set_session_mode"):
+                await asyncio.wait_for(conn.set_session_mode(mode_id=acp_mode, session_id=sid), timeout=15.0)
+            if acp_model and hasattr(conn, "set_session_model"):
+                await asyncio.wait_for(conn.set_session_model(model_id=acp_model, session_id=sid), timeout=15.0)
             try:
                 prompt_resp = await asyncio.wait_for(
                     conn.prompt(session_id=sid, prompt=[TextContentBlock(type="text", text=instruction)]),

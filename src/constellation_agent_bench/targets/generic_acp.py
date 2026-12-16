@@ -333,6 +333,22 @@ class GenericACPDriver:
                 pids_limit=int(container_cfg.get("pids_limit", 256)),
                 cpus=str(container_cfg.get("cpus", "2")),
             )
+            extra_acp: dict[str, Any] = {
+                "agent_home": agent_home,
+                "container_name": container_name,
+                "bridge": bridge,
+                "session_cwd": "/workspace",
+                "acp_mode": _substitute_placeholders(str(ctx.spec.config_overlay["acp_mode"]), mapping)
+                if ctx.spec.config_overlay.get("acp_mode")
+                else None,
+                "acp_model": _substitute_placeholders(str(ctx.spec.config_overlay["acp_model"]), mapping)
+                if ctx.spec.config_overlay.get("acp_model")
+                else None,
+                "acp_auth_method": _substitute_placeholders(str(ctx.spec.config_overlay["acp_auth_method"]), mapping)
+                if ctx.spec.config_overlay.get("acp_auth_method")
+                else None,
+                "auto_approve_permissions": bool(ctx.spec.config_overlay.get("auto_approve_in_container", False)),
+            }
             return ProvisionedTarget(
                 attempt_id=ctx.attempt_id,
                 agent_type=self.agent_type,
@@ -346,12 +362,7 @@ class GenericACPDriver:
                 proxy_url=ctx.proxy_url,
                 trial_token=ctx.trial_token,
                 ca_bundle_path=ctx.ca_bundle_path,
-                extra={
-                    "agent_home": agent_home,
-                    "container_name": container_name,
-                    "bridge": bridge,
-                    "session_cwd": "/workspace",
-                },
+                extra=extra_acp,
             )
         except Exception:
             await bridge.stop()
@@ -372,6 +383,9 @@ class GenericACPDriver:
 
         if ctx.spec.container_image is not None:
             return await self._provision_container_isolated(ctx, workspace, agent_home)
+
+        if ctx.spec.config_overlay.get("auto_approve_in_container"):
+            raise ValueError("auto_approve_in_container requires container_image (refused in same_uid_process mode)")
 
         exe = self._resolve_executable(ctx.spec)
         key_env, url_env, suffix = self._resolve_provider_wiring(ctx.spec)
@@ -436,6 +450,10 @@ class GenericACPDriver:
             instruction=instruction,
             timeout_seconds=timeout_seconds,
             session_cwd=target.extra.get("session_cwd"),
+            acp_mode=target.extra.get("acp_mode"),
+            acp_model=target.extra.get("acp_model"),
+            acp_auth_method=target.extra.get("acp_auth_method"),
+            auto_approve_permissions=bool(target.extra.get("auto_approve_permissions", False)),
         )
 
     async def teardown(self, target: ProvisionedTarget) -> TeardownReceipt:

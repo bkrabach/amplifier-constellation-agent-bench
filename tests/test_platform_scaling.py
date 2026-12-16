@@ -184,10 +184,10 @@ async def test_native_driver_container_isolated_inspect_provision_tls_template_a
         probe_py.write_text(
             "import json, os, ssl, urllib.request\n"
             f"cfg = json.loads(open({str(rendered_dst)!r}).read())\n"
-            "assert cfg['base_url'].startswith('https://127.0.0.1:') and cfg['base_url'].endswith('/v1'), cfg\n"
-            "assert cfg['api_key_env'] == 'BENCH_PROXY_API_KEY'\n"
+            "assert cfg['provider']['endpoint'].startswith('https://127.0.0.1:') and cfg['provider']['endpoint'].endswith('/v1/responses'), cfg\n"
+            "assert cfg['provider']['api_key_env'] == 'BENCH_PROXY_API_KEY'\n"
             "req = urllib.request.Request(\n"
-            "    cfg['base_url'] + '/responses',\n"
+            "    cfg['provider']['endpoint'],\n"
             "    data=json.dumps({'model': 'gpt-6.2-sol', 'stream': True, 'reasoning': {'effort': 'medium'}, 'max_output_tokens': 4096}).encode(),\n"
             "    headers={'Authorization': 'Bearer ' + os.environ['BENCH_PROXY_API_KEY'], 'Content-Type': 'application/json'},\n"
             "    method='POST',\n"
@@ -217,7 +217,7 @@ async def test_native_driver_container_isolated_inspect_provision_tls_template_a
                 "CBENCH_PROXY_SCHEME": "https",
                 "CBENCH_PROXY_PROVIDER": "openai",
                 "CBENCH_BASE_URL_ENV": "__NONE__",
-                "CBENCH_BASE_URL_SUFFIX": "/v1",
+                "CBENCH_BASE_URL_SUFFIX": "/v1/responses",
                 "CBENCH_RENDER_SRC": str(home / "bootstrap" / "runtime.template.json"),
                 "CBENCH_RENDER_DST": str(rendered_dst),
                 "CBENCH_AGENT_CMD_JSON": json.dumps([sys.executable, str(probe_py)]),

@@ -525,7 +525,203 @@ class MeteringProxy:
         self._in_flight_reserved_usd += est_cost
         return None, est_cost
 
+    async def _handle_websocket(self, request: web.Request) -> web.StreamResponse:
+        """Forward and meter an OpenAI Responses WebSocket session (`ws/wss .../v1/responses`)."""
+        path = request.path
+        if not self._is_path_allowed(path, request.raw_path):
+            return web.json_response(
+                {"error": {"type": "bench_proxy_forbidden", "message": "Disallowed WebSocket endpoint path"}},
+                status=403,
+            )
+        if not self._check_trial_token(request):
+            return web.json_response(
+                {"error": {"type": "bench_proxy_unauthorized", "message": "Invalid trial credential"}},
+                status=401,
+            )
+
+        assert self._client is not None
+        upstream_http = self._build_upstream_url(request)
+        if upstream_http.startswith("https://"):
+            upstream_ws_url = "wss://" + upstream_http[len("https://"):]
+        elif upstream_http.startswith("http://"):
+            upstream_ws_url = "ws://" + upstream_http[len("http://"):]
+        else:
+            upstream_ws_url = upstream_http
+
+        ws_headers = {
+            k: v for k, v in self._upstream_headers(request).items()
+            if k.lower() not in (
+                "upgrade", "connection", "sec-websocket-key", "sec-websocket-version",
+                "sec-websocket-extensions", "sec-websocket-protocol", "accept-encoding",
+            )
+        }
+        ws_client = web.WebSocketResponse(max_msg_size=32 * 1024 * 1024)
+        await ws_client.prepare(request)
+
+        active: dict[str, Any] = {"record": None}
+
+        def _finish_active(
+            outcome: str,
+            *,
+            fields: dict[str, Any] | None = None,
+            raw_usage: dict[str, Any] | None = None,
+            error_code: str | None = None,
+        ) -> None:
+            cur = active["record"]
+            if cur is None:
+                return
+            active["record"] = None
+            f = fields or {}
+            wire: ObservedWireParams = cur["wire"]
+            merged_wire = ObservedWireParams(
+                requested_model=wire.requested_model,
+                resolved_model=f.get("resolved_model"),
+                observed_effort=wire.observed_effort,
+                observed_max_output_tokens=wire.observed_max_output_tokens,
+                observed_temperature=wire.observed_temperature,
+                observed_tool_count=wire.observed_tool_count,
+            )
+            rec = MeterCallRecord(
+                call_id=cur["call_id"],
+                provider=self.config.provider,
+                endpoint_path=path,
+                method="WS",
+                request_started_at=cur["started"],
+                first_byte_at=cur["first_byte_at"],
+                finished_at=time.time(),
+                http_status=200 if outcome != "http_error" else 500,
+                outcome=outcome,  # type: ignore[arg-type]
+                attempted=True,
+                stop_reason=f.get("stop_reason"),
+                wire=merged_wire,
+                input_tokens=f.get("input_tokens"),
+                cached_input_tokens=f.get("cached_input_tokens"),
+                cache_write_tokens=f.get("cache_write_tokens"),
+                output_tokens=f.get("output_tokens"),
+                reasoning_tokens=f.get("reasoning_tokens"),
+                total_tokens=f.get("total_tokens"),
+                raw_usage=raw_usage,
+                error_code=error_code,
+            )
+            self._in_flight_calls = max(0, self._in_flight_calls - 1)
+            self._in_flight_reserved_usd = max(0.0, self._in_flight_reserved_usd - cur["reserved_usd"])
+            self._append_record(rec)
+
+        try:
+            async with self._client.ws_connect(
+                upstream_ws_url,
+                headers=ws_headers,
+                ssl=None if self.config.upstream_ssl_verify else False,
+                max_msg_size=32 * 1024 * 1024,
+                heartbeat=30.0,
+            ) as ws_upstream:
+                async def c2u() -> None:
+                    async for msg in ws_client:
+                        if msg.type == aiohttp.WSMsgType.TEXT:
+                            raw_text = msg.data
+                            try:
+                                obj = json.loads(raw_text)
+                            except json.JSONDecodeError:
+                                obj = None
+                            if isinstance(obj, dict) and obj.get("type") == "response.create":
+                                raw_bytes = raw_text.encode("utf-8")
+                                wire = parse_wire_request_params(raw_bytes, endpoint_path=path)
+                                call_id = f"call-{uuid.uuid4().hex[:12]}"
+                                started = time.time()
+                                async with self._lock:
+                                    violation, reserved_usd = self._reserve_budget_locked(wire, len(raw_bytes))
+                                    if violation is not None:
+                                        self.budget_exceeded = True
+                                        rec = MeterCallRecord(
+                                            call_id=call_id,
+                                            provider=self.config.provider,
+                                            endpoint_path=path,
+                                            method="WS",
+                                            request_started_at=started,
+                                            first_byte_at=None,
+                                            finished_at=time.time(),
+                                            http_status=429,
+                                            outcome="budget_exceeded",
+                                            attempted=False,
+                                            stop_reason=f"budget_exceeded:{violation}",
+                                            wire=wire,
+                                            error_code="bench_budget_exceeded",
+                                        )
+                                        self._append_record(rec)
+                                        await ws_client.send_json({
+                                            "type": "error",
+                                            "error": {
+                                                "type": "bench_budget_exceeded",
+                                                "code": "bench_budget_exceeded",
+                                                "message": f"Trial budget exceeded ({violation})",
+                                            },
+                                        })
+                                        await ws_client.close()
+                                        return
+                                    active["record"] = {
+                                        "call_id": call_id,
+                                        "started": started,
+                                        "first_byte_at": None,
+                                        "wire": wire,
+                                        "reserved_usd": reserved_usd,
+                                    }
+                            await ws_upstream.send_str(raw_text)
+                        elif msg.type == aiohttp.WSMsgType.BINARY:
+                            await ws_upstream.send_bytes(msg.data)
+                        elif msg.type in (aiohttp.WSMsgType.CLOSE, aiohttp.WSMsgType.CLOSING, aiohttp.WSMsgType.CLOSED):
+                            break
+
+                async def u2c() -> None:
+                    async for msg in ws_upstream:
+                        if msg.type == aiohttp.WSMsgType.TEXT:
+                            raw_text = msg.data
+                            if active["record"] is not None and active["record"]["first_byte_at"] is None:
+                                active["record"]["first_byte_at"] = time.time()
+                            try:
+                                obj = json.loads(raw_text)
+                            except json.JSONDecodeError:
+                                obj = None
+                            if isinstance(obj, dict):
+                                ev_type = obj.get("type", "")
+                                if ev_type in ("response.completed", "response.incomplete", "response.failed", "error"):
+                                    extracted = _extract_usage_from_dict(self.config.provider, obj)
+                                    raw_u = extracted.pop("raw_usage", None)
+                                    if ev_type == "response.completed":
+                                        out_kind, err_c = "completed", None
+                                    elif ev_type == "response.incomplete":
+                                        out_kind, err_c = "incomplete", None
+                                    else:
+                                        out_kind, err_c = "http_error", ev_type
+                                    async with self._lock:
+                                        _finish_active(out_kind, fields=extracted, raw_usage=raw_u, error_code=err_c)
+                            await ws_client.send_str(raw_text)
+                        elif msg.type == aiohttp.WSMsgType.BINARY:
+                            await ws_client.send_bytes(msg.data)
+                        elif msg.type in (aiohttp.WSMsgType.CLOSE, aiohttp.WSMsgType.CLOSING, aiohttp.WSMsgType.CLOSED):
+                            break
+
+                t1 = asyncio.create_task(c2u())
+                t2 = asyncio.create_task(u2c())
+                done, pending = await asyncio.wait({t1, t2}, return_when=asyncio.FIRST_COMPLETED)
+                for p in pending:
+                    p.cancel()
+                await asyncio.gather(*pending, return_exceptions=True)
+                for d in done:
+                    if not d.cancelled():
+                        d.exception()
+        except Exception as exc:
+            async with self._lock:
+                _finish_active("unknown", error_code=type(exc).__name__)
+        finally:
+            async with self._lock:
+                _finish_active("unknown", error_code="ws_closed_without_terminal")
+            if not ws_client.closed:
+                await ws_client.close()
+        return ws_client
+
     async def _handle(self, request: web.Request) -> web.StreamResponse:
+        if request.headers.get("Upgrade", "").lower() == "websocket":
+            return await self._handle_websocket(request)
         started = time.time()
         call_id = f"call-{uuid.uuid4().hex[:12]}"
         path = request.path

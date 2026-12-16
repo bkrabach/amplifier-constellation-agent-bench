@@ -559,8 +559,12 @@ async def test_native_and_amplifier_agent_drivers_provision_without_ambient_secr
             assert prov.env.get("SSL_CERT_FILE") == str(tmp_path / "combined-ca.pem")
             if isinstance(driver, NativeRuntimeDriver):
                 rt = json.loads((home / "runtime" / "runtime.json").read_text(encoding="utf-8"))
-                assert rt["base_url"] == "https://127.0.0.1:44443/v1"
-                assert rt["api_key_env"] == "BENCH_PROXY_API_KEY"
+                assert rt["schema_version"] == 1
+                assert rt["mode"] == "workspace"
+                assert rt["provider"]["kind"] == "openai"
+                assert rt["provider"]["endpoint"] == "https://127.0.0.1:44443/v1/responses"
+                assert rt["provider"]["api_key_env"] == "BENCH_PROXY_API_KEY"
+                assert rt["provider"]["allow_unverified_model"] is True
             if agent_type == "amplifier-agent":
                 cfg_file = Path(prov.env["AMPLIFIER_AGENT_CONFIG"])
                 assert cfg_file.is_file()
