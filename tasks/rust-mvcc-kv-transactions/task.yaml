@@ -1,0 +1,6 @@
+id: rust-mvcc-kv-transactions
+title: Repair snapshot isolation, transactional undo, and durable MVCC recovery
+category: polyglot-systems
+timeout_seconds: 300
+protected_paths: ["Cargo.toml", "tests/smoke.rs"]
+verifier_command: ["pytest", "-q"]

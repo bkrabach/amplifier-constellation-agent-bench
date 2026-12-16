@@ -1,0 +1,6 @@
+id: c-btree-pager-storage
+title: Repair B+Tree splits, page eviction, deletion, and durable scans
+category: polyglot-systems
+timeout_seconds: 300
+protected_paths: ["Makefile", "test_smoke.c", "src/btree_api.h"]
+verifier_command: ["pytest", "-q"]

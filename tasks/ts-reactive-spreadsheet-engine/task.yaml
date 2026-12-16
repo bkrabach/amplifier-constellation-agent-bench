@@ -1,0 +1,6 @@
+id: ts-reactive-spreadsheet-engine
+title: Repair incremental spreadsheet evaluation and structural edits
+category: polyglot-frontend-engine
+timeout_seconds: 300
+protected_paths: ["package.json", "test_smoke.ts"]
+verifier_command: ["pytest", "-q"]

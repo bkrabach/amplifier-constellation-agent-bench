@@ -1,0 +1,6 @@
+id: py-distributed-raft-sim
+title: Repair Raft elections, replication safety, and snapshot recovery
+category: polyglot-distributed
+timeout_seconds: 300
+protected_paths: ["test_smoke.py", "raft_sim/network.py"]
+verifier_command: ["pytest", "-q"]

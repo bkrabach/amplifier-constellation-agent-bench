@@ -1,0 +1,32 @@
+# Polyglot offline coding container layered atop constellation-code-agent-coding:0.2.0.
+# Preserves constellation_code_agent.coding_supervisor so both `code-agent` and `amplifier-agent`
+# run under identical container_isolated (--network=none) toolchains with zero confounds.
+ARG BASE_IMAGE=constellation-code-agent-coding:0.2.0
+FROM ${BASE_IMAGE}
+
+USER root
+
+ARG NODE_VERSION=22.18.0
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        ca-certificates \
+        cargo \
+        curl \
+        g++ \
+        gcc \
+        libc6-dev \
+        make \
+        rustc \
+        xz-utils \
+    && rm -rf /var/lib/apt/lists/* \
+    && arch="$(dpkg --print-architecture)" \
+    && case "${arch}" in \
+        amd64) node_arch="x64" ;; \
+        arm64) node_arch="arm64" ;; \
+        *) echo "Unsupported arch: ${arch}" >&2; exit 1 ;; \
+       esac \
+    && curl -fsSL "https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-linux-${node_arch}.tar.xz" -o /tmp/node.tar.xz \
+    && tar -xJf /tmp/node.tar.xz -C /usr/local --strip-components=1 \
+    && rm -f /tmp/node.tar.xz \
+    && /usr/local/bin/python -m pip install --no-cache-dir pytest
+
+USER 65534:65534

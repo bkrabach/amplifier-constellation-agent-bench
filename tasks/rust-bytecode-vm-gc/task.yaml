@@ -1,0 +1,6 @@
+id: rust-bytecode-vm-gc
+title: Repair lexical closures, tracing GC, and VM unwinding
+category: polyglot-compilers
+timeout_seconds: 300
+protected_paths: ["Cargo.toml", "tests/smoke.rs"]
+verifier_command: ["pytest", "-q"]
