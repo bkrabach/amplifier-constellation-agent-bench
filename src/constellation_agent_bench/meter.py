@@ -800,12 +800,25 @@ class MeteringProxy:
                 client_resp = web.StreamResponse(status=http_status, headers=resp_headers)
                 await client_resp.prepare(request)
 
+                client_disconnected = False
                 async for chunk in upstream_resp.content.iter_any():
                     if first_byte_at is None:
                         first_byte_at = time.time()
                     parser.feed(chunk)
-                    await client_resp.write(chunk)
-                await client_resp.write_eof()
+                    if not client_disconnected:
+                        try:
+                            await client_resp.write(chunk)
+                        except (ConnectionResetError, aiohttp.ClientConnectionResetError):
+                            if parser.saw_terminal:
+                                client_disconnected = True
+                            else:
+                                raise
+                if not client_disconnected:
+                    try:
+                        await client_resp.write_eof()
+                    except (ConnectionResetError, aiohttp.ClientConnectionResetError):
+                        if not parser.saw_terminal:
+                            raise
 
                 fields, raw_usage, saw_terminal = parser.finalize()
                 stop_reason = fields.get("stop_reason")

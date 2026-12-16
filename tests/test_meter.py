@@ -1,6 +1,7 @@
 """Golden streaming/accounting, TLS, budget-enforcement, and secret-canary tests for MeteringProxy."""
 from __future__ import annotations
 
+import asyncio
 import json
 import ssl
 from pathlib import Path
@@ -392,6 +393,65 @@ async def test_openai_responses_websocket_metering_and_budget(tmp_path: Path) ->
         assert summary.input_tokens == 1000
         assert summary.cached_input_tokens == 200
         assert summary.output_tokens == 200
+    finally:
+        await proxy.stop()
+        await up_runner.cleanup()
+
+
+async def test_client_early_close_after_terminal_sse_preserves_usage(tmp_path: Path) -> None:
+    """Clients (e.g., Codex/reqwest) closing right after response.completed must not drop parsed usage."""
+
+    async def sse_upstream(request: web.Request, _body: bytes) -> web.StreamResponse:
+        resp = web.StreamResponse(status=200, headers={"Content-Type": "text/event-stream"})
+        await resp.prepare(request)
+        terminal = {
+            "type": "response.completed",
+            "response": {
+                "id": "resp_early_close",
+                "status": "completed",
+                "model": "gpt-6.3-astra",
+                "output": [],
+                "usage": {"input_tokens": 500, "output_tokens": 50, "total_tokens": 550},
+            },
+        }
+        await resp.write(f"event: response.completed\ndata: {json.dumps(terminal)}\n\n".encode())
+        # Keep stream briefly open after terminal so client closes before write_eof.
+        await asyncio.sleep(0.15)
+        await resp.write_eof()
+        return resp
+
+    up_runner, up_url, _ = await _start_mock_upstream(sse_upstream)
+    proxy = MeteringProxy(
+        MeteringProxyConfig(
+            provider="openai",
+            upstream_base_url=up_url,
+            upstream_api_key=REAL_CANARY_KEY,
+            meter_jsonl_path=tmp_path / "meter.jsonl",
+            pricing=PricingTable.default(),
+            budget=BudgetSpec(max_calls=3, max_output_tokens=4096, max_cost_usd=1.0),
+        )
+    )
+    try:
+        proxy_url = await proxy.start()
+        async with aiohttp.ClientSession() as client:
+            async with client.post(
+                f"{proxy_url}/v1/responses",
+                headers={"Authorization": f"Bearer {proxy.trial_token}"},
+                json={"model": "gpt-6.3-astra", "stream": True},
+            ) as resp:
+                assert resp.status == 200
+                # Read until response.completed then immediately close connection before EOF.
+                buf = b""
+                async for chunk in resp.content.iter_any():
+                    buf += chunk
+                    if b"response.completed" in buf:
+                        break
+                resp.close()
+        await asyncio.sleep(0.25)
+        assert len(proxy.calls) == 1
+        assert proxy.calls[0].outcome == "completed"
+        assert proxy.calls[0].input_tokens == 500
+        assert proxy.calls[0].output_tokens == 50
     finally:
         await proxy.stop()
         await up_runner.cleanup()
