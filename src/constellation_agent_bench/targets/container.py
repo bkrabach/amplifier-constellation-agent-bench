@@ -65,6 +65,10 @@ def main() -> int:
     scheme = os.environ.get("CBENCH_PROXY_SCHEME", "http")
     provider = os.environ.get("CBENCH_PROXY_PROVIDER", "openai")
     agent_cmd = json.loads(os.environ["CBENCH_AGENT_CMD_JSON"])
+    base_url_env = os.environ.get("CBENCH_BASE_URL_ENV", "")
+    base_url_suffix = os.environ.get("CBENCH_BASE_URL_SUFFIX")
+    render_src = os.environ.get("CBENCH_RENDER_SRC", "")
+    render_dst = os.environ.get("CBENCH_RENDER_DST", "")
 
     listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
@@ -82,12 +86,35 @@ def main() -> int:
 
     threading.Thread(target=_accept_loop, daemon=True).start()
 
-    child_env = {k: v for k, v in os.environ.items() if not k.startswith("CBENCH_")}
-    base_url = f"{scheme}://127.0.0.1:{port}"
-    if provider == "anthropic":
-        child_env["ANTHROPIC_BASE_URL"] = base_url
+    origin = f"{scheme}://127.0.0.1:{port}"
+    if base_url_suffix is not None:
+        resolved_base = origin + base_url_suffix
+    elif provider == "anthropic":
+        resolved_base = origin
     else:
-        child_env["OPENAI_BASE_URL"] = base_url + "/v1"
+        resolved_base = origin + "/v1"
+
+    if render_src and render_dst:
+        with open(render_src, encoding="utf-8") as fh:
+            rendered = fh.read()
+        rendered = rendered.replace("{{CBENCH_PROXY_ORIGIN}}", origin)
+        rendered = rendered.replace("{{CBENCH_PROXY_BASE_URL}}", resolved_base)
+        dst_dir = os.path.dirname(render_dst)
+        if dst_dir:
+            os.makedirs(dst_dir, exist_ok=True)
+        fd = os.open(render_dst, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write(rendered)
+
+    child_env = {k: v for k, v in os.environ.items() if not k.startswith("CBENCH_")}
+    if base_url_env == "__NONE__":
+        pass
+    elif base_url_env:
+        child_env[base_url_env] = resolved_base
+    elif provider == "anthropic":
+        child_env["ANTHROPIC_BASE_URL"] = resolved_base
+    else:
+        child_env["OPENAI_BASE_URL"] = resolved_base
 
     proc = subprocess.Popen(agent_cmd, stdin=0, stdout=1, stderr=2, env=child_env, cwd="/workspace")
 

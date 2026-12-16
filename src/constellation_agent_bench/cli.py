@@ -34,6 +34,8 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("matrix", type=Path)
     run.add_argument("--ledger", type=Path, required=True)
     run.add_argument("--out", type=Path, required=True)
+    run.add_argument("--concurrency", type=int, default=None, help="Override bounded parallel trial workers (>=1)")
+    run.add_argument("--quiet", action="store_true", help="Suppress live per-trial progress lines on stderr")
     run.add_argument("--force-rerun", action="store_true")
     run.add_argument("--rerun-reason", default=None)
 
@@ -105,6 +107,45 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "run":
             matrix = load_matrix(args.matrix)
             ledger = Ledger(args.ledger)
+
+            def _stderr_progress(ev: dict) -> None:
+                if args.quiet:
+                    return
+                kind = ev.get("event")
+                if kind == "campaign_start":
+                    print(
+                        f"[{ev['campaign_id']}] start {ev['matrix_name']}: "
+                        f"pending={ev['pending']} reused={ev['reused']} fenced={ev['fenced']} "
+                        f"concurrency={ev['concurrency']}",
+                        file=sys.stderr,
+                        flush=True,
+                    )
+                elif kind == "cell_start":
+                    print(
+                        f"[{ev['campaign_id']}] ({ev['completed']}/{ev['pending']} active={ev['active']}) "
+                        f"RUN  rep={ev['rep']} {ev['task_id']} :: {ev['target_id']}",
+                        file=sys.stderr,
+                        flush=True,
+                    )
+                elif kind == "cell_done":
+                    verdict = "PASS" if ev["passed"] is True else ("FAIL" if ev["passed"] is False else str(ev["result_status"]).upper())
+                    chk = f"{ev['checks_passed']}/{ev['checks_total']}" if ev["checks_total"] is not None else "-"
+                    print(
+                        f"[{ev['campaign_id']}] ({ev['completed']}/{ev['pending']}) "
+                        f"{verdict:4s} rep={ev['rep']} {ev['task_id']} :: {ev['target_id']} "
+                        f"[{chk}] {ev['active_seconds']:.1f}s ${ev['cost_usd']:.4f} "
+                        f"(total ${ev['campaign_spent_usd']:.4f})",
+                        file=sys.stderr,
+                        flush=True,
+                    )
+                elif kind == "campaign_budget_stop":
+                    print(
+                        f"[{ev['campaign_id']}] STOP campaign budget reached: "
+                        f"${ev['campaign_spent_usd']:.4f} >= ${ev['max_total_usd']:.2f}",
+                        file=sys.stderr,
+                        flush=True,
+                    )
+
             try:
                 plan, res = asyncio.run(
                     run_matrix(
@@ -112,6 +153,8 @@ def main(argv: list[str] | None = None) -> int:
                         ledger,
                         force_rerun=args.force_rerun,
                         rerun_reason=args.rerun_reason,
+                        concurrency=args.concurrency,
+                        on_progress=_stderr_progress,
                     )
                 )
                 all_ids = list(dict.fromkeys(res.reused_attempt_ids + res.executed_attempt_ids))
@@ -203,3 +246,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Error: {exc}", file=sys.stderr)
         return 1
     return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

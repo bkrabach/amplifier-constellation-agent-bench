@@ -7,6 +7,7 @@ import shutil
 import tempfile
 import time
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal
@@ -51,6 +52,7 @@ class MatrixConfig:
     pricing: PricingTable
     emit_ci_events: bool
     raw_sha256: str
+    concurrency: int = 1
 
 
 @dataclass(frozen=True)
@@ -224,6 +226,10 @@ def load_matrix(path: Path) -> MatrixConfig:
     if reps < 1:
         raise ValueError("repetitions must be >= 1")
 
+    concurrency = int(raw.get("concurrency", 1))
+    if concurrency < 1:
+        raise ValueError("concurrency must be >= 1")
+
     return MatrixConfig(
         name=str(raw.get("name", cfg_path.stem)),
         suite="workspace",
@@ -238,6 +244,7 @@ def load_matrix(path: Path) -> MatrixConfig:
         pricing=pricing,
         emit_ci_events=bool(raw.get("emit_ci_events", False)),
         raw_sha256=sha256_json(raw),
+        concurrency=concurrency,
     )
 
 
@@ -435,20 +442,33 @@ async def _execute_cell(
     return attempt_id
 
 
+def _emit_progress(
+    callback: Callable[[dict[str, Any]], None] | None, event: dict[str, Any]
+) -> None:
+    if callback is not None:
+        callback(event)
+
+
 async def run_matrix(
     matrix: MatrixConfig,
     ledger: Ledger,
     *,
     force_rerun: bool = False,
     rerun_reason: str | None = None,
+    concurrency: int | None = None,
+    on_progress: Callable[[dict[str, Any]], None] | None = None,
 ) -> tuple[MatrixPlan, RunResult]:
-    """Execute pending cells sequentially under campaign budget guards, reusing settled baselines."""
+    """Execute pending cells with bounded concurrency under campaign budget guards, reusing settled baselines."""
+    effective_concurrency = matrix.concurrency if concurrency is None else int(concurrency)
+    if effective_concurrency < 1:
+        raise ValueError("concurrency must be >= 1")
+
     plan = plan_matrix(matrix, ledger)
     ledger.record_campaign(
         plan.campaign_id,
         matrix.name,
         matrix.raw_sha256,
-        concurrency=1,
+        concurrency=effective_concurrency,
         metadata={
             "order": matrix.order,
             "repetitions": matrix.repetitions,
@@ -457,30 +477,149 @@ async def run_matrix(
         },
     )
     res = RunResult(campaign_id=plan.campaign_id)
-    campaign_spent = 0.0
-
+    runnable: list[PlannedCell] = []
     for cell in plan.cells:
         if cell.disposition.status in ("fenced_unknown", "active_in_progress"):
             res.fenced_fingerprints.append(cell.fingerprint.digest())
-            continue
-        if cell.disposition.status == "reusable_settled" and not force_rerun:
+        elif cell.disposition.status == "reusable_settled" and not force_rerun:
             assert cell.disposition.attempt_id is not None
             res.reused_attempt_ids.append(cell.disposition.attempt_id)
-            continue
-        if matrix.max_total_usd is not None and campaign_spent >= matrix.max_total_usd:
-            res.stopped_by_campaign_budget = True
-            break
-        aid = await _execute_cell(
-            cell,
-            matrix,
-            ledger,
-            plan.campaign_id,
-            force_rerun=force_rerun,
-            rerun_reason=rerun_reason,
-        )
-        res.executed_attempt_ids.append(aid)
-        trial = ledger.get_trial(aid)
-        if trial and trial.get("meter_summary"):
-            campaign_spent += float(trial["meter_summary"].get("known_cost_subtotal_usd") or 0.0)
+        else:
+            runnable.append(cell)
 
+    total_to_run = len(runnable)
+    _emit_progress(
+        on_progress,
+        {
+            "event": "campaign_start",
+            "campaign_id": plan.campaign_id,
+            "matrix_name": matrix.name,
+            "total_cells": len(plan.cells),
+            "reused": len(res.reused_attempt_ids),
+            "fenced": len(res.fenced_fingerprints),
+            "pending": total_to_run,
+            "concurrency": effective_concurrency,
+        },
+    )
+    if not runnable:
+        return plan, res
+
+    budget_cond = asyncio.Condition()
+    campaign_spent = 0.0
+    in_flight_count = 0
+    in_flight_reserved = 0.0
+    completed_count = 0
+    queue: asyncio.Queue[PlannedCell] = asyncio.Queue()
+    for cell in runnable:
+        queue.put_nowait(cell)
+
+    executed_by_index: dict[int, str] = {}
+
+    async def _worker() -> None:
+        nonlocal campaign_spent, in_flight_count, in_flight_reserved, completed_count
+        while True:
+            try:
+                cell = queue.get_nowait()
+            except asyncio.QueueEmpty:
+                return
+            trial_reserve = float(matrix.budget.max_cost_usd or 0.0)
+            admitted = False
+            async with budget_cond:
+                while True:
+                    if matrix.max_total_usd is not None and campaign_spent >= matrix.max_total_usd:
+                        if not res.stopped_by_campaign_budget:
+                            res.stopped_by_campaign_budget = True
+                            _emit_progress(
+                                on_progress,
+                                {
+                                    "event": "campaign_budget_stop",
+                                    "campaign_id": plan.campaign_id,
+                                    "campaign_spent_usd": round(campaign_spent, 6),
+                                    "max_total_usd": matrix.max_total_usd,
+                                },
+                            )
+                        break
+                    if (
+                        matrix.max_total_usd is not None
+                        and trial_reserve > 0.0
+                        and in_flight_count > 0
+                        and (campaign_spent + in_flight_reserved + trial_reserve) > matrix.max_total_usd
+                    ):
+                        await budget_cond.wait()
+                        continue
+                    in_flight_count += 1
+                    in_flight_reserved += trial_reserve
+                    admitted = True
+                    _emit_progress(
+                        on_progress,
+                        {
+                            "event": "cell_start",
+                            "campaign_id": plan.campaign_id,
+                            "cell_index": cell.cell_index,
+                            "task_id": cell.task.id,
+                            "target_id": cell.target.id,
+                            "rep": cell.fingerprint.rep_index,
+                            "completed": completed_count,
+                            "pending": total_to_run,
+                            "active": in_flight_count,
+                        },
+                    )
+                    break
+
+            if not admitted:
+                queue.task_done()
+                continue
+
+            aid: str | None = None
+            try:
+                aid = await _execute_cell(
+                    cell,
+                    matrix,
+                    ledger,
+                    plan.campaign_id,
+                    force_rerun=force_rerun,
+                    rerun_reason=rerun_reason,
+                )
+            finally:
+                trial_cost = 0.0
+                trial = ledger.get_trial(aid) if aid is not None else None
+                if trial and trial.get("meter_summary"):
+                    trial_cost = float(trial["meter_summary"].get("known_cost_subtotal_usd") or 0.0)
+                async with budget_cond:
+                    in_flight_count -= 1
+                    in_flight_reserved = max(0.0, in_flight_reserved - trial_reserve)
+                    campaign_spent += trial_cost
+                    completed_count += 1
+                    if aid is not None:
+                        executed_by_index[cell.cell_index] = aid
+                    _emit_progress(
+                        on_progress,
+                        {
+                            "event": "cell_done",
+                            "campaign_id": plan.campaign_id,
+                            "attempt_id": aid,
+                            "cell_index": cell.cell_index,
+                            "task_id": cell.task.id,
+                            "target_id": cell.target.id,
+                            "rep": cell.fingerprint.rep_index,
+                            "result_status": trial["result_status"] if trial else "unknown",
+                            "passed": trial["passed"] if trial else None,
+                            "checks_passed": trial["checks_passed"] if trial else None,
+                            "checks_total": trial["checks_total"] if trial else None,
+                            "active_seconds": round(float(trial["active_seconds"] or 0.0), 2) if trial else 0.0,
+                            "cost_usd": round(trial_cost, 6),
+                            "campaign_spent_usd": round(campaign_spent, 6),
+                            "completed": completed_count,
+                            "pending": total_to_run,
+                            "active": in_flight_count,
+                        },
+                    )
+                    budget_cond.notify_all()
+                queue.task_done()
+
+    worker_count = min(effective_concurrency, total_to_run)
+    workers = [asyncio.create_task(_worker()) for _ in range(worker_count)]
+    await asyncio.gather(*workers)
+
+    res.executed_attempt_ids = [executed_by_index[idx] for idx in sorted(executed_by_index)]
     return plan, res
