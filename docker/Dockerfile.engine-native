@@ -1,0 +1,20 @@
+# Self-contained Constellation Native Runtime (`agent-runtime`) image layered atop
+# `constellation-bench-polyglot:0.1.0`. Built by `scripts/build_engine_images.sh`
+# from an official `microsoft/amplifier-constellation-runtime` release archive.
+#
+# Expected build context files:
+#   - agent-runtime (official release binary for target arch)
+#   - constellation-container.json (read-only container command boundary marker)
+ARG BASE_IMAGE=constellation-bench-polyglot:0.1.0
+FROM ${BASE_IMAGE}
+
+USER root
+
+COPY agent-runtime /opt/bench-engine/agent-runtime
+COPY constellation-container.json /etc/constellation-container.json
+RUN chmod 0755 /opt/bench-engine/agent-runtime \
+    && chmod 0444 /etc/constellation-container.json
+
+ENV PATH="/opt/bench-engine:${PATH}"
+
+USER 65534:65534

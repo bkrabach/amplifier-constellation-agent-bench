@@ -1,0 +1,25 @@
+# Self-contained Codex ACP (`@agentclientprotocol/codex-acp` + `@openai/codex` +
+# pinned Node.js) image layered atop `constellation-bench-polyglot:0.1.0`.
+# Built by `scripts/build_engine_images.sh` from official npm + nodejs.org tarballs.
+#
+# Expected build context directories:
+#   - unpacked/node
+#   - unpacked/acp
+#   - unpacked/codex
+ARG BASE_IMAGE=constellation-bench-polyglot:0.1.0
+ARG CODEX_TRIPLE=aarch64-unknown-linux-musl
+FROM ${BASE_IMAGE}
+
+ARG CODEX_TRIPLE=aarch64-unknown-linux-musl
+
+USER root
+
+COPY unpacked/node /opt/bench-engine/node
+COPY unpacked/acp /opt/bench-engine/acp
+COPY unpacked/codex /opt/bench-engine/codex
+RUN find /opt/bench-engine/codex -type f -name 'codex*' -exec chmod 0755 {} + \
+    && chmod -R a+rX /opt/bench-engine
+
+ENV PATH="/opt/bench-engine/node/bin:/opt/bench-engine/codex/bin:/opt/bench-engine/codex/vendor/${CODEX_TRIPLE}/bin:${PATH}"
+
+USER 65534:65534

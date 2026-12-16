@@ -105,6 +105,8 @@ settled-result reuse; they are not a live LoopsBench/model qualification.
 ## Architecture and documentation
 
 - [docs/DESIGN.md](docs/DESIGN.md) — full architecture, isolation contract, transactional ledger lifecycle, wire-level metering, and LoopsBench surface split.
+- [docs/results/polyglot-65k-5engine-scoreboard.md](docs/results/polyglot-65k-5engine-scoreboard.md) — consolidated 5-engine × 4-model Polyglot 65K scoreboard (`native`, `amplifier-agent`, `code-agent`, `codex-acp`, `claude-agent-acp` × `gpt-6.3-astra`, `gemini-4-neon`, `claude-opus-5-5`, `claude-fable-5-2`).
+- `scripts/build_engine_images.sh` & `docker/Dockerfile.engine-*` — reproducible self-contained engine Docker image builders (pinned official releases layered atop `docker/Dockerfile.polyglot`, zero reliance on existing host instances).
 - [AGENTS.md](AGENTS.md) — module map, invariants, and verification commands.
 - [docs/ecosystem-map.json](docs/ecosystem-map.json) — Constellation ecosystem role and relationship record.
 

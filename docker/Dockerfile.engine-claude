@@ -1,0 +1,19 @@
+# Self-contained Claude Agent ACP (`claude-agent-acp` + sibling `claude`) image
+# layered atop `constellation-bench-polyglot:0.1.0`. Built by
+# `scripts/build_engine_images.sh` from an official
+# `agentclientprotocol/claude-agent-acp` release tarball.
+#
+# Expected build context files:
+#   - claude-agent-acp
+#   - claude
+ARG BASE_IMAGE=constellation-bench-polyglot:0.1.0
+FROM ${BASE_IMAGE}
+
+USER root
+
+COPY claude-agent-acp claude /opt/bench-engine/
+RUN chmod 0755 /opt/bench-engine/claude-agent-acp /opt/bench-engine/claude
+
+ENV PATH="/opt/bench-engine:${PATH}"
+
+USER 65534:65534

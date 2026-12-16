@@ -1,0 +1,23 @@
+# Self-contained Amplifier Agent (`amplifier-agent-acp`) image layered atop
+# `constellation-bench-polyglot:0.1.0`. Built by `scripts/build_engine_images.sh`
+# from an official `microsoft/amplifier-agent` release wheel.
+#
+# Expected build context files:
+#   - uv (host uv binary copied transiently to resolve direct-URL wheel metadata)
+#   - amplifier_agent_acp-*.whl (official release wheel)
+ARG BASE_IMAGE=constellation-bench-polyglot:0.1.0
+FROM ${BASE_IMAGE}
+
+USER root
+
+COPY uv /tmp/uv
+COPY amplifier_agent_acp-*.whl /tmp/wheels/
+RUN chmod 0755 /tmp/uv \
+    && /tmp/uv venv --python /usr/local/bin/python /opt/bench-engine/venv \
+    && /tmp/uv pip install --python /opt/bench-engine/venv/bin/python --no-cache /tmp/wheels/amplifier_agent_acp-*.whl \
+    && rm -rf /tmp/wheels /tmp/uv \
+    && chmod -R a+rX /opt/bench-engine
+
+ENV PATH="/opt/bench-engine/venv/bin:${PATH}"
+
+USER 65534:65534
