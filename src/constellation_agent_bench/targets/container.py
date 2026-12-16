@@ -239,7 +239,7 @@ def build_isolated_container_command(
         "--network=none",
         "--read-only",
         "--tmpfs",
-        "/tmp:rw,nosuid,nodev,size=512m",
+        "/tmp:rw,exec,nosuid,nodev,size=512m",
         "--cap-drop=ALL",
         "--security-opt=no-new-privileges:true",
         "--pids-limit",
