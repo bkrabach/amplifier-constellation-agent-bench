@@ -144,9 +144,13 @@ class AmplifierAgentDriver:
             notes=("Amplifier Agent runs in an isolated disposable HOME; set container_image for OS sandbox.",),
         )
 
+    _CHAT_COMPLETIONS_PROVIDERS = frozenset({"xai", "openai-compatible", "chat-completions", "vllm", "local"})
+
     def _build_agent_config(self, ctx: ProvisionContext, sessions_dir_str: str) -> dict[str, Any]:
+        is_chat = ctx.spec.provider in self._CHAT_COMPLETIONS_PROVIDERS
+        amp_provider = "chat-completions" if is_chat else ctx.spec.provider
         agent_cfg: dict[str, Any] = {
-            "provider": ctx.spec.provider,
+            "provider": amp_provider,
             "model": ctx.spec.model,
             "sessions_directory": sessions_dir_str,
             "approvals": str(ctx.spec.config_overlay.get("approvals", "allow")),
@@ -154,9 +158,9 @@ class AmplifierAgentDriver:
         if ctx.spec.effort is not None:
             agent_cfg["reasoning_effort"] = ctx.spec.effort
         if ctx.budget.max_output_tokens is not None:
-            limit_key = "max_tokens" if ctx.spec.provider == "anthropic" else "max_output_tokens"
+            limit_key = "max_tokens" if (ctx.spec.provider == "anthropic" or is_chat) else "max_output_tokens"
             agent_cfg["extra_request_params"] = {
-                ctx.spec.provider: {limit_key: int(ctx.budget.max_output_tokens)}
+                amp_provider: {limit_key: int(ctx.budget.max_output_tokens)}
             }
         if isinstance(ctx.spec.config_overlay.get("extra_request_params"), dict):
             extra_req = agent_cfg.setdefault("extra_request_params", {})
@@ -240,6 +244,12 @@ class AmplifierAgentDriver:
                     CBENCH_BASE_URL_ENV="GOOGLE_GEMINI_BASE_URL",
                     CBENCH_BASE_URL_SUFFIX="",
                 )
+            elif ctx.spec.provider in self._CHAT_COMPLETIONS_PROVIDERS:
+                container_env.update(
+                    CHAT_COMPLETIONS_API_KEY=ctx.trial_token,
+                    CBENCH_BASE_URL_ENV="CHAT_COMPLETIONS_BASE_URL",
+                    CBENCH_BASE_URL_SUFFIX="/v1",
+                )
             else:
                 key_env = "ANTHROPIC_API_KEY" if ctx.spec.provider == "anthropic" else "OPENAI_API_KEY"
                 container_env[key_env] = ctx.trial_token
@@ -318,6 +328,9 @@ class AmplifierAgentDriver:
             extra_env["GOOGLE_API_KEY"] = ctx.trial_token
             extra_env["GEMINI_API_KEY"] = ctx.trial_token
             extra_env["GOOGLE_GEMINI_BASE_URL"] = base_url
+        elif ctx.spec.provider in self._CHAT_COMPLETIONS_PROVIDERS:
+            extra_env["CHAT_COMPLETIONS_API_KEY"] = ctx.trial_token
+            extra_env["CHAT_COMPLETIONS_BASE_URL"] = base_url + "/v1"
         else:
             extra_env["OPENAI_API_KEY"] = ctx.trial_token
             extra_env["OPENAI_BASE_URL"] = base_url + "/v1"

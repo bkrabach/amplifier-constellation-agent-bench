@@ -44,7 +44,7 @@ def _default_provider_env(provider: str) -> tuple[str, str, str]:
     if provider == "anthropic":
         return ("ANTHROPIC_API_KEY", "ANTHROPIC_BASE_URL", "")
     if provider == "gemini":
-        return ("GEMINI_API_KEY", "GEMINI_API_BASE_URL", "")
+        return ("GEMINI_API_KEY", "GOOGLE_GEMINI_BASE_URL", "")
     return ("OPENAI_API_KEY", "OPENAI_BASE_URL", "/v1")
 
 

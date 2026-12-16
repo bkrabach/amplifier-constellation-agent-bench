@@ -175,7 +175,7 @@ class PricingTable:
     def default(cls) -> PricingTable:
         """Explicit versioned default table for rate-derived estimates (never invoice)."""
         return cls(
-            version="2026-12-default-v2",
+            version="2026-12-default-v3",
             rates={
                 "openai:gpt-6.2-sol": PricingRate(2.50, 0.25, 2.50, 15.00, "openai_inclusive"),
                 "openai:gpt-6.3-astra": PricingRate(5.00, 0.50, 5.00, 20.00, "openai_inclusive"),
@@ -184,7 +184,10 @@ class PricingTable:
                 "openai:gpt-6-luna": PricingRate(1.00, 0.10, 1.00, 6.00, "openai_inclusive"),
                 "openai:gpt-5.6-luna": PricingRate(0.50, 0.05, 0.50, 3.00, "openai_inclusive"),
                 "openai:fixture-model": PricingRate(2.00, 0.20, 2.00, 10.00, "openai_inclusive"),
+                "xai:grok-4.7": PricingRate(3.00, 0.75, 3.00, 15.00, "openai_inclusive"),
                 "gemini:gemini-4-neon": PricingRate(2.00, 0.20, 2.00, 12.00, "openai_inclusive"),
+                "gemini:gemini-4-argon": PricingRate(0.50, 0.05, 0.50, 3.00, "openai_inclusive"),
+                "gemini:gemini-3.8-flash": PricingRate(0.25, 0.025, 0.25, 1.50, "openai_inclusive"),
                 "anthropic:claude-fable-5-2": PricingRate(5.00, 0.50, 6.25, 25.00, "anthropic_exclusive"),
                 "anthropic:claude-opus-5-5": PricingRate(5.00, 0.50, 6.25, 25.00, "anthropic_exclusive"),
                 "anthropic:claude-sonnet-5-5": PricingRate(3.00, 0.30, 3.75, 15.00, "anthropic_exclusive"),
@@ -205,7 +208,12 @@ class PricingTable:
     def lookup(self, provider: str, model: str | None) -> PricingRate | None:
         if not model:
             return None
-        return self.rates.get(f"{provider}:{model}") or self.rates.get(model)
+        found = self.rates.get(f"{provider}:{model}") or self.rates.get(model)
+        if found is not None:
+            return found
+        if provider in ("openai-compatible", "chat-completions", "vllm", "local"):
+            return self.rates.get(f"{provider}:*") or PricingRate(0.0, 0.0, 0.0, 0.0, "openai_inclusive")
+        return None
 
     def call_cost_usd(self, call: MeterCallRecord) -> float | None:
         """Compute non-double-counting rate-derived cost, or None when incomplete/unknown."""

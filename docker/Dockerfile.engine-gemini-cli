@@ -1,0 +1,19 @@
+# Self-contained Google Gemini CLI ACP (`@google/gemini-cli`) image layered atop
+# `constellation-bench-polyglot:0.1.0` (which already ships Node 22).
+# Built by `scripts/build_engine_images.sh`.
+ARG BASE_IMAGE=constellation-bench-polyglot:0.1.0
+ARG GEMINI_CLI_VERSION=0.74.0
+FROM ${BASE_IMAGE}
+
+ARG GEMINI_CLI_VERSION=0.74.0
+
+USER root
+
+RUN mkdir -p /opt/bench-engine/gemini-cli \
+    && npm install --prefix /opt/bench-engine/gemini-cli --no-audit --no-fund "@google/gemini-cli@${GEMINI_CLI_VERSION}" \
+    && rm -rf /root/.npm /tmp/npm-* \
+    && chmod -R a+rX /opt/bench-engine
+
+ENV PATH="/opt/bench-engine/gemini-cli/node_modules/.bin:${PATH}"
+
+USER 65534:65534

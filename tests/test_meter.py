@@ -928,3 +928,64 @@ async def test_proxy_strips_content_encoding_on_compressed_anthropic_sse(tmp_pat
     finally:
         await proxy.stop()
         await up_runner.cleanup()
+
+
+async def test_openai_compatible_optional_key_and_zero_cost_local_pricing(tmp_path: Path) -> None:
+    """Local openai-compatible endpoints work without an upstream API key and default to $0.00 cost."""
+    seen_headers: list[dict[str, str]] = []
+
+    async def local_upstream(request: web.Request, _body: bytes) -> web.StreamResponse:
+        seen_headers.append({k.lower(): v for k, v in request.headers.items()})
+        if request.method == "GET" and request.path == "/v1/models":
+            return web.json_response({"data": [{"id": "qwen4-35b-a3b"}]})
+        return web.json_response({
+            "id": "chatcmpl-local-1",
+            "model": "qwen4-35b-a3b",
+            "choices": [{"index": 0, "message": {"role": "assistant", "content": "ok"}, "finish_reason": "stop"}],
+            "usage": {"prompt_tokens": 400, "completion_tokens": 40, "total_tokens": 440},
+        })
+
+    up_runner, up_url, _ = await _start_mock_upstream(local_upstream)
+    proxy = MeteringProxy(
+        MeteringProxyConfig(
+            provider="openai-compatible",
+            upstream_base_url=up_url,
+            upstream_api_key="",
+            meter_jsonl_path=tmp_path / "meter-local.jsonl",
+            pricing=PricingTable.default(),
+            budget=BudgetSpec(max_calls=3, max_output_tokens=16384, max_cost_usd=1.0),
+        )
+    )
+    try:
+        proxy_url = await proxy.start()
+        async with aiohttp.ClientSession() as client:
+            async with client.get(
+                f"{proxy_url}/v1/models",
+                headers={"Authorization": f"Bearer {proxy.trial_token}"},
+            ) as resp:
+                assert resp.status == 200
+                assert (await resp.json())["data"][0]["id"] == "qwen4-35b-a3b"
+            assert proxy.calls == []
+            async with client.post(
+                f"{proxy_url}/v1/chat/completions",
+                headers={"Authorization": f"Bearer {proxy.trial_token}"},
+                json={"model": "qwen4-35b-a3b", "max_tokens": 16384, "messages": [{"role": "user", "content": "hi"}]},
+            ) as resp:
+                assert resp.status == 200
+                await resp.json()
+        assert len(seen_headers) == 2
+        assert all("authorization" not in h for h in seen_headers)
+        summary = proxy.summary(declared_model="qwen4-35b-a3b", declared_effort=None, declared_max_output_tokens=16384)
+        assert summary.completed_calls == 1
+        assert summary.input_tokens == 400
+        assert summary.output_tokens == 40
+        assert summary.full_cost_usd == 0.0
+        assert summary.wire_mismatches == ()
+        # Also verify xai:grok-4.7 and latest mid/fast Gemini models are priced.
+        pt = PricingTable.default()
+        assert pt.lookup("xai", "grok-4.7") is not None
+        assert pt.lookup("gemini", "gemini-4-argon") is not None
+        assert pt.lookup("gemini", "gemini-3.8-flash") is not None
+    finally:
+        await proxy.stop()
+        await up_runner.cleanup()

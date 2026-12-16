@@ -1,0 +1,5 @@
+{
+  "home": "/home/agent/.amplifier",
+  "appHome": "/home/agent/.acp",
+  "bundle": "/opt/bench-engine/bundle/bench.md"
+}

@@ -134,11 +134,15 @@ class NativeRuntimeDriver:
             notes=("Native runtime executes tools in-process/child-process; set container_image for OS sandbox.",),
         )
 
+    _CHAT_COMPLETIONS_PROVIDERS = frozenset({"xai", "openai-compatible", "chat-completions", "vllm", "local"})
+
     def _endpoint_suffix(self, provider: str) -> str:
         if provider == "anthropic":
             return "/v1/messages"
         if provider == "gemini":
             return "/v1beta"
+        if provider in self._CHAT_COMPLETIONS_PROVIDERS:
+            return "/v1/chat/completions"
         return "/v1/responses"
 
     def _build_runtime_config(
@@ -150,8 +154,10 @@ class NativeRuntimeDriver:
         workspace_str: str,
         tls_ca_file: str | None = None,
     ) -> dict[str, Any]:
+        is_chat = ctx.spec.provider in self._CHAT_COMPLETIONS_PROVIDERS
+        runtime_kind = "chat-completions" if is_chat else ctx.spec.provider
         provider_block: dict[str, Any] = {
-            "kind": ctx.spec.provider,
+            "kind": runtime_kind,
             "endpoint": endpoint_url,
             "model": ctx.spec.model,
             "api_key_env": key_env_name,
@@ -163,6 +169,8 @@ class NativeRuntimeDriver:
             "allow_insecure_http": not ctx.spec.require_tls,
             "mock_response": None,
         }
+        if is_chat:
+            provider_block["token_limit_parameter"] = "max_tokens"
         if ctx.spec.provider in ("openai", "anthropic"):
             provider_block["allow_unverified_model"] = True
 

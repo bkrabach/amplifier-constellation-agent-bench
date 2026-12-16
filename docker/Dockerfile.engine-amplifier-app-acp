@@ -1,0 +1,38 @@
+# Self-contained Amplifier ACP Agent (`microsoft/amplifier-app-acp`, Core + Foundation
+# bundles over ACP) layered atop `constellation-bench-polyglot:0.1.0`.
+# Built by `scripts/build_engine_images.sh` using Python 3.13 via `uv`.
+#
+# Expected build context files:
+#   - uv (host uv binary copied transiently)
+#   - amplifier-app-acp/ (checked-out pinned release tag)
+ARG BASE_IMAGE=constellation-bench-polyglot:0.1.0
+FROM ${BASE_IMAGE}
+
+USER root
+
+COPY uv /tmp/uv
+COPY amplifier-app-acp /opt/bench-engine/src
+COPY amplifier-app-acp-bundle.md /opt/bench-engine/bundle/bench.md
+COPY amplifier-app-acp-agent.json /opt/bench-engine/agent.json
+RUN chmod 0755 /tmp/uv \
+    && UV_PYTHON_INSTALL_DIR=/opt/bench-engine/python \
+       /tmp/uv python install 3.13 \
+    && UV_PYTHON_INSTALL_DIR=/opt/bench-engine/python \
+       /tmp/uv venv --python 3.13 /opt/bench-engine/venv \
+    && UV_PYTHON_INSTALL_DIR=/opt/bench-engine/python \
+       /tmp/uv pip install --python /opt/bench-engine/venv/bin/python --no-cache \
+       /opt/bench-engine/src \
+       git+https://github.com/microsoft/amplifier-module-provider-openai \
+       git+https://github.com/microsoft/amplifier-module-provider-anthropic \
+       git+https://github.com/microsoft/amplifier-module-provider-gemini \
+       git+https://github.com/microsoft/amplifier-module-provider-chat-completions \
+       git+https://github.com/microsoft/amplifier-module-tool-filesystem \
+       git+https://github.com/microsoft/amplifier-module-tool-bash \
+       git+https://github.com/microsoft/amplifier-module-tool-search \
+       git+https://github.com/microsoft/amplifier-module-context-simple \
+    && rm -f /tmp/uv \
+    && chmod -R a+rX /opt/bench-engine
+
+ENV PATH="/opt/bench-engine/venv/bin:${PATH}"
+
+USER 65534:65534

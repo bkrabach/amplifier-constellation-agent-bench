@@ -113,6 +113,15 @@ class MatrixPlan:
         }
 
 
+_OPTIONAL_KEY_PROVIDERS = frozenset({"openai-compatible", "chat-completions", "vllm", "local"})
+_DEFAULT_UPSTREAM_URLS = {
+    "openai": "https://api.openai.com/v1",
+    "anthropic": "https://api.anthropic.com",
+    "gemini": "https://generativelanguage.googleapis.com",
+    "xai": "https://api.x.ai/v1",
+}
+
+
 def _resolve_key(spec: TargetSpec) -> str:
     if spec.api_key_file:
         return Path(spec.api_key_file).read_text(encoding="utf-8").strip()
@@ -122,7 +131,17 @@ def _resolve_key(spec: TargetSpec) -> str:
             return val
     if spec.agent_type == "fixture":
         return "sk-synthetic-fixture-upstream"
+    if spec.provider in _OPTIONAL_KEY_PROVIDERS and not spec.api_key_file and not spec.api_key_env:
+        return ""
     raise ValueError(f"Target {spec.id!r} missing host upstream credential (api_key_file or api_key_env)")
+
+
+def _resolve_upstream_url(spec: TargetSpec) -> str:
+    if spec.upstream_url:
+        return spec.upstream_url
+    if spec.provider in _DEFAULT_UPSTREAM_URLS:
+        return _DEFAULT_UPSTREAM_URLS[spec.provider]
+    raise ValueError(f"Target {spec.id!r} (provider={spec.provider!r}) requires an explicit upstream_url")
 
 
 def load_matrix(path: Path) -> MatrixConfig:
@@ -350,7 +369,7 @@ async def _execute_cell(
         proxy = MeteringProxy(
             MeteringProxyConfig(
                 provider=cell.target.provider,
-                upstream_base_url=cell.target.upstream_url or "https://api.openai.com/v1",
+                upstream_base_url=_resolve_upstream_url(cell.target),
                 upstream_api_key=api_key,
                 meter_jsonl_path=artifact_dir / "meter.jsonl",
                 pricing=matrix.pricing,

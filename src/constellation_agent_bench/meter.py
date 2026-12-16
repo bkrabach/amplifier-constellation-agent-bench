@@ -26,16 +26,35 @@ from .models import (
 )
 from .tls import EphemeralTLSBundle, create_ephemeral_tls_bundle
 
+_OPENAI_COMPAT_PATHS: tuple[str, ...] = (
+    "/v1/chat/completions",
+    "/v1/responses",
+    "/chat/completions",
+    "/responses",
+    "/v1/models",
+    "/models",
+)
+
 DEFAULT_ALLOWLIST_PATHS: dict[str, tuple[str, ...]] = {
     "openai": ("/v1/responses", "/v1/chat/completions", "/responses", "/chat/completions"),
+    "xai": _OPENAI_COMPAT_PATHS,
+    "openai-compatible": _OPENAI_COMPAT_PATHS,
+    "chat-completions": _OPENAI_COMPAT_PATHS,
+    "vllm": _OPENAI_COMPAT_PATHS,
+    "local": _OPENAI_COMPAT_PATHS,
     "anthropic": ("/v1/messages", "/messages"),
     "gemini": ("/v1beta/models/", "/v1/models/"),
     "generic": ("/v1/", "/"),
 }
 
-# Free provider utility endpoints (e.g. Anthropic token counting) allowed through the pinned
+# Free provider utility endpoints (e.g. Anthropic token counting, model catalogs) allowed through the pinned
 # upstream with full trial-token auth, without consuming inference budget or emitting billed calls.
 DEFAULT_UTILITY_PATHS: dict[str, tuple[str, ...]] = {
+    "xai": ("/v1/models", "/models"),
+    "openai-compatible": ("/v1/models", "/models"),
+    "chat-completions": ("/v1/models", "/models"),
+    "vllm": ("/v1/models", "/models"),
+    "local": ("/v1/models", "/models"),
     "anthropic": ("/v1/messages/count_tokens", "/messages/count_tokens"),
     "gemini": ("/v1beta/models", "/v1/models"),
 }
@@ -467,12 +486,13 @@ class MeteringProxy:
             k: v for k, v in request.headers.items() if k.lower() not in _STRIP_REQUEST_HEADERS
         }
         headers["Accept-Encoding"] = "identity"
-        if self.config.provider == "anthropic":
-            headers["x-api-key"] = self.config.upstream_api_key
-        elif self.config.provider == "gemini":
-            headers["x-goog-api-key"] = self.config.upstream_api_key
-        else:
-            headers["Authorization"] = f"Bearer {self.config.upstream_api_key}"
+        if self.config.upstream_api_key:
+            if self.config.provider == "anthropic":
+                headers["x-api-key"] = self.config.upstream_api_key
+            elif self.config.provider == "gemini":
+                headers["x-goog-api-key"] = self.config.upstream_api_key
+            else:
+                headers["Authorization"] = f"Bearer {self.config.upstream_api_key}"
         return headers
 
     def _append_record(self, record: MeterCallRecord) -> None:
@@ -726,8 +746,14 @@ class MeteringProxy:
         call_id = f"call-{uuid.uuid4().hex[:12]}"
         path = request.path
 
-        gemini_catalog = self.config.provider == "gemini" and path in DEFAULT_UTILITY_PATHS["gemini"]
-        allowed_method = "GET" if gemini_catalog else "POST"
+        get_catalog = (
+            (self.config.provider == "gemini" and path in DEFAULT_UTILITY_PATHS["gemini"])
+            or (
+                self.config.provider in ("xai", "openai-compatible", "chat-completions", "vllm", "local")
+                and path in DEFAULT_UTILITY_PATHS.get(self.config.provider, ())
+            )
+        )
+        allowed_method = "GET" if get_catalog else "POST"
         if request.method != allowed_method or not self._is_path_allowed(path, request.raw_path):
             return web.json_response(
                 {"error": {"type": "bench_proxy_forbidden", "message": "Disallowed method or endpoint path"}},

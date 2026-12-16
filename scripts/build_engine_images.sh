@@ -4,7 +4,7 @@
 # releases—with zero dependency on any pre-existing host agent instance.
 #
 # Usage:
-#   scripts/build_engine_images.sh [--only native|amplifier|claude|codex|all] \
+#   scripts/build_engine_images.sh [--only native|amplifier|claude|codex|amplifier-app-acp|copilot|gemini-cli|opencode|all] \
 #                                  [--base-image constellation-bench-polyglot:0.1.0] \
 #                                  [--dry-run]
 set -euo pipefail
@@ -21,11 +21,15 @@ CLAUDE_ACP_VERSION="${CLAUDE_ACP_VERSION:-0.118.1}"
 CODEX_VERSION="${CODEX_VERSION:-0.178.0}"
 CODEX_ACP_VERSION="${CODEX_ACP_VERSION:-2.16.1}"
 NODE_VERSION="${NODE_VERSION:-22.24.0}"
+AMPLIFIER_APP_ACP_VERSION="${AMPLIFIER_APP_ACP_VERSION:-0.1.7}"
+COPILOT_VERSION="${COPILOT_VERSION:-1.0.128}"
+GEMINI_CLI_VERSION="${GEMINI_CLI_VERSION:-0.74.0}"
+OPENCODE_VERSION="${OPENCODE_VERSION:-1.19.6}"
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --only)
-      ONLY="${2:?--only requires native|amplifier|claude|codex|all}"
+      ONLY="${2:?--only requires native|amplifier|claude|codex|amplifier-app-acp|copilot|gemini-cli|opencode|all}"
       shift 2
       ;;
     --base-image)
@@ -48,9 +52,9 @@ while [[ $# -gt 0 ]]; do
 done
 
 case "$ONLY" in
-  all|native|amplifier|claude|codex) ;;
+  all|native|amplifier|claude|codex|amplifier-app-acp|copilot|gemini-cli|opencode) ;;
   *)
-    echo "Unsupported --only value '$ONLY' (expected native|amplifier|claude|codex|all)" >&2
+    echo "Unsupported --only value '$ONLY' (expected native|amplifier|claude|codex|amplifier-app-acp|copilot|gemini-cli|opencode|all)" >&2
     exit 2
     ;;
 esac
@@ -83,21 +87,28 @@ want() {
 
 if [[ "$DRY_RUN" -eq 1 ]]; then
   echo "DRY RUN (arch=$UNAME_ARCH, base=$BASE_IMAGE, only=$ONLY)"
-  want native    && echo "  would build: constellation-bench-polyglot-native:${NATIVE_VERSION} (microsoft/amplifier-constellation-runtime v${NATIVE_VERSION}, ${NATIVE_ARCH})"
-  want amplifier && echo "  would build: constellation-bench-polyglot-amplifier:${AMPLIFIER_VERSION} (microsoft/amplifier-agent v${AMPLIFIER_VERSION})"
-  want claude    && echo "  would build: constellation-bench-polyglot-claude:${CLAUDE_ACP_VERSION} (agentclientprotocol/claude-agent-acp v${CLAUDE_ACP_VERSION}, ${CLAUDE_ARCH})"
-  want codex     && echo "  would build: constellation-bench-polyglot-codex:${CODEX_VERSION} (codex ${CODEX_VERSION} + codex-acp ${CODEX_ACP_VERSION} + node ${NODE_VERSION}, ${CODEX_ARCH})"
+  want native            && echo "  would build: constellation-bench-polyglot-native:${NATIVE_VERSION} (microsoft/amplifier-constellation-runtime v${NATIVE_VERSION}, ${NATIVE_ARCH})"
+  want amplifier         && echo "  would build: constellation-bench-polyglot-amplifier:${AMPLIFIER_VERSION} (microsoft/amplifier-agent v${AMPLIFIER_VERSION})"
+  want claude            && echo "  would build: constellation-bench-polyglot-claude:${CLAUDE_ACP_VERSION} (agentclientprotocol/claude-agent-acp v${CLAUDE_ACP_VERSION}, ${CLAUDE_ARCH})"
+  want codex             && echo "  would build: constellation-bench-polyglot-codex:${CODEX_VERSION} (codex ${CODEX_VERSION} + codex-acp ${CODEX_ACP_VERSION} + node ${NODE_VERSION}, ${CODEX_ARCH})"
+  want amplifier-app-acp && echo "  would build: constellation-bench-polyglot-amplifier-app-acp:${AMPLIFIER_APP_ACP_VERSION} (microsoft/amplifier-app-acp v${AMPLIFIER_APP_ACP_VERSION})"
+  want copilot           && echo "  would build: constellation-bench-polyglot-copilot:${COPILOT_VERSION} (@github/copilot@${COPILOT_VERSION})"
+  want gemini-cli        && echo "  would build: constellation-bench-polyglot-gemini-cli:${GEMINI_CLI_VERSION} (@google/gemini-cli@${GEMINI_CLI_VERSION})"
+  want opencode          && echo "  would build: constellation-bench-polyglot-opencode:${OPENCODE_VERSION} (opencode-ai@${OPENCODE_VERSION})"
   exit 0
 fi
 
 for cmd in docker curl tar; do
   command -v "$cmd" >/dev/null 2>&1 || { echo "Missing required command: $cmd" >&2; exit 1; }
 done
-if want native || want amplifier || want claude; then
+if want native || want amplifier || want claude || want amplifier-app-acp; then
   command -v gh >/dev/null 2>&1 || { echo "Missing required command: gh (GitHub CLI)" >&2; exit 1; }
 fi
-if want amplifier; then
+if want amplifier || want amplifier-app-acp; then
   command -v uv >/dev/null 2>&1 || { echo "Missing required command: uv" >&2; exit 1; }
+fi
+if want amplifier-app-acp; then
+  command -v git >/dev/null 2>&1 || { echo "Missing required command: git" >&2; exit 1; }
 fi
 
 STAGE_ROOT="${AMPLIFIER_SCRATCH_DIR:-/tmp}"
@@ -183,6 +194,67 @@ if want codex; then
   docker run --rm --network=none --read-only --entrypoint "" "$TAG" /opt/bench-engine/node/bin/node --version
   docker run --rm --network=none --read-only --entrypoint "" "$TAG" \
     "/opt/bench-engine/codex/vendor/${CODEX_TRIPLE}/bin/codex" --version
+  BUILT_TAGS+=("$TAG")
+fi
+
+if want amplifier-app-acp; then
+  echo "=== [amplifier-app-acp] Cloning microsoft/amplifier-app-acp v${AMPLIFIER_APP_ACP_VERSION} ==="
+  mkdir -p "$STAGE/amplifier-app-acp"
+  git clone --depth 1 --branch "v${AMPLIFIER_APP_ACP_VERSION}" \
+    "https://github.com/microsoft/amplifier-app-acp.git" "$STAGE/amplifier-app-acp/amplifier-app-acp"
+  cp "$(command -v uv)" "$STAGE/amplifier-app-acp/uv"
+  cp "$REPO_ROOT/docker/amplifier-app-acp-bundle.md" "$STAGE/amplifier-app-acp/amplifier-app-acp-bundle.md"
+  cp "$REPO_ROOT/docker/amplifier-app-acp-agent.json" "$STAGE/amplifier-app-acp/amplifier-app-acp-agent.json"
+  TAG="constellation-bench-polyglot-amplifier-app-acp:${AMPLIFIER_APP_ACP_VERSION}"
+  docker build \
+    --build-arg "BASE_IMAGE=${BASE_IMAGE}" \
+    -t "$TAG" \
+    -f "$REPO_ROOT/docker/Dockerfile.engine-amplifier-app-acp" \
+    "$STAGE/amplifier-app-acp"
+  docker run --rm --network=none --read-only --tmpfs /tmp:rw,exec,nosuid,nodev,size=512m --entrypoint "" "$TAG" /opt/bench-engine/venv/bin/amplifier-acp --help >/dev/null
+  BUILT_TAGS+=("$TAG")
+fi
+
+if want copilot; then
+  echo "=== [copilot] Building @github/copilot@${COPILOT_VERSION} ==="
+  mkdir -p "$STAGE/copilot"
+  TAG="constellation-bench-polyglot-copilot:${COPILOT_VERSION}"
+  docker build \
+    --build-arg "BASE_IMAGE=${BASE_IMAGE}" \
+    --build-arg "COPILOT_VERSION=${COPILOT_VERSION}" \
+    -t "$TAG" \
+    -f "$REPO_ROOT/docker/Dockerfile.engine-copilot" \
+    "$STAGE/copilot"
+  docker run --rm --network=none --read-only --tmpfs /tmp:rw,exec,nosuid,nodev,size=512m --entrypoint "" "$TAG" /opt/bench-engine/copilot/node_modules/.bin/copilot --version
+  BUILT_TAGS+=("$TAG")
+fi
+
+if want gemini-cli; then
+  echo "=== [gemini-cli] Building @google/gemini-cli@${GEMINI_CLI_VERSION} ==="
+  mkdir -p "$STAGE/gemini-cli"
+  TAG="constellation-bench-polyglot-gemini-cli:${GEMINI_CLI_VERSION}"
+  docker build \
+    --build-arg "BASE_IMAGE=${BASE_IMAGE}" \
+    --build-arg "GEMINI_CLI_VERSION=${GEMINI_CLI_VERSION}" \
+    -t "$TAG" \
+    -f "$REPO_ROOT/docker/Dockerfile.engine-gemini-cli" \
+    "$STAGE/gemini-cli"
+  docker run --rm --network=none --read-only --tmpfs /tmp:rw,exec,nosuid,nodev,size=512m --entrypoint "" "$TAG" /opt/bench-engine/gemini-cli/node_modules/.bin/gemini --version
+  BUILT_TAGS+=("$TAG")
+fi
+
+if want opencode; then
+  echo "=== [opencode] Building opencode-ai@${OPENCODE_VERSION} ==="
+  mkdir -p "$STAGE/opencode"
+  cp "$REPO_ROOT/docker/opencode-models.json" "$STAGE/opencode/opencode-models.json"
+  TAG="constellation-bench-polyglot-opencode:${OPENCODE_VERSION}"
+  docker build \
+    --build-arg "BASE_IMAGE=${BASE_IMAGE}" \
+    --build-arg "OPENCODE_VERSION=${OPENCODE_VERSION}" \
+    -t "$TAG" \
+    -f "$REPO_ROOT/docker/Dockerfile.engine-opencode" \
+    "$STAGE/opencode"
+  docker run --rm --network=none --read-only --tmpfs /tmp:rw,exec,nosuid,nodev,size=512m --entrypoint "" "$TAG" /opt/bench-engine/opencode/node_modules/.bin/opencode --version
   BUILT_TAGS+=("$TAG")
 fi
 
