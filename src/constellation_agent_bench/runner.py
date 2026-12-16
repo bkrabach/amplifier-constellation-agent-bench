@@ -358,6 +358,7 @@ async def _execute_cell(
                 enable_tls=cell.target.require_tls,
                 tls_dir=artifact_dir / "tls",
                 ci_events_path=(artifact_dir / "ci_events.jsonl") if matrix.emit_ci_events else None,
+                request_timeout_seconds=max(300.0, float(matrix.budget.timeout_seconds)),
             )
         )
         proxy_url = await proxy.start()
