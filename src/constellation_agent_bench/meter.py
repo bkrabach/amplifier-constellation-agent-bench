@@ -32,6 +32,12 @@ DEFAULT_ALLOWLIST_PATHS: dict[str, tuple[str, ...]] = {
     "generic": ("/v1/", "/"),
 }
 
+# Free provider utility endpoints (e.g. Anthropic token counting) allowed through the pinned
+# upstream with full trial-token auth, without consuming inference budget or emitting billed calls.
+DEFAULT_UTILITY_PATHS: dict[str, tuple[str, ...]] = {
+    "anthropic": ("/v1/messages/count_tokens", "/messages/count_tokens"),
+}
+
 _STRIP_REQUEST_HEADERS = frozenset({
     "host",
     "content-length",
@@ -265,6 +271,13 @@ class _StreamShadowParser:
         if self._buf:
             self._handle_sse_line(bytes(self._buf).rstrip(b"\r"))
             self._buf.clear()
+        if self.provider == "anthropic":
+            inp = self.fields.get("input_tokens")
+            outp = self.fields.get("output_tokens")
+            if isinstance(inp, int) and isinstance(outp, int):
+                cached = self.fields.get("cached_input_tokens") or 0
+                cwrite = self.fields.get("cache_write_tokens") or 0
+                self.fields["total_tokens"] = inp + cached + cwrite + outp
         return self.fields, (self.raw_usage or None), self.saw_terminal
 
 
@@ -316,6 +329,39 @@ class MeteringProxy:
         if ".." in path.split("/") or "%2e" in raw_target.lower() or "%2f" in raw_target.lower():
             return False
         return any(path == p or path.startswith(p) for p in self.allowed_paths)
+
+    def _is_utility_path(self, path: str) -> bool:
+        util_paths = DEFAULT_UTILITY_PATHS.get(self.config.provider, ())
+        return path in util_paths
+
+    def _build_upstream_url(self, request: web.Request) -> str:
+        rel_path = request.path
+        if self._upstream_base_path and (
+            rel_path.startswith(self._upstream_base_path + "/") or rel_path == self._upstream_base_path
+        ):
+            upstream_url = f"{self._upstream_origin}{rel_path}"
+        else:
+            upstream_url = f"{self._upstream_origin}{self._upstream_base_path}{rel_path}"
+        if request.query_string:
+            upstream_url = f"{upstream_url}?{request.query_string}"
+        return upstream_url
+
+    async def _forward_utility(self, request: web.Request, body: bytes) -> web.StreamResponse:
+        assert self._client is not None
+        upstream_url = self._build_upstream_url(request)
+        async with self._client.request(
+            request.method,
+            upstream_url,
+            headers=self._upstream_headers(request),
+            data=body,
+            allow_redirects=False,
+            ssl=None if self.config.upstream_ssl_verify else False,
+        ) as upstream_resp:
+            resp_headers = {
+                k: v for k, v in upstream_resp.headers.items() if k.lower() not in _STRIP_RESPONSE_HEADERS
+            }
+            payload = await upstream_resp.read()
+            return web.Response(status=upstream_resp.status, headers=resp_headers, body=payload)
 
     def _check_trial_token(self, request: web.Request) -> bool:
         auth = request.headers.get("Authorization", "")
@@ -407,6 +453,9 @@ class MeteringProxy:
             )
 
         body = await request.read()
+        if self._is_utility_path(path):
+            return await self._forward_utility(request, body)
+
         wire = parse_wire_request_params(body)
 
         async with self._lock:
@@ -434,16 +483,7 @@ class MeteringProxy:
                     status=429,
                 )
 
-        # Build pinned upstream URL safely without allowing host override.
-        rel_path = path
-        if self._upstream_base_path and rel_path.startswith(self._upstream_base_path + "/"):
-            upstream_url = f"{self._upstream_origin}{rel_path}"
-        elif self._upstream_base_path and rel_path == self._upstream_base_path:
-            upstream_url = f"{self._upstream_origin}{rel_path}"
-        else:
-            upstream_url = f"{self._upstream_origin}{self._upstream_base_path}{rel_path}"
-        if request.query_string:
-            upstream_url = f"{upstream_url}?{request.query_string}"
+        upstream_url = self._build_upstream_url(request)
 
         assert self._client is not None
         first_byte_at: float | None = None

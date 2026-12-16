@@ -1139,3 +1139,147 @@ async def test_real_local_amplifier_agent_acp_container_isolated_preflight(tmp_p
             assert chk.returncode != 0
         await proxy.stop()
         await up_runner.cleanup()
+
+
+async def test_real_local_amplifier_agent_acp_anthropic_container_preflight(tmp_path: Path):
+    """Optional zero-cost real Docker --network=none Anthropic preflight for amplifier-agent-acp."""
+    import shutil
+    from constellation_agent_bench.meter import MeteringProxy, MeteringProxyConfig
+    from constellation_agent_bench.models import PricingTable
+
+    configured_bin = os.environ.get("BENCH_AMPLIFIER_AGENT_BIN")
+    configured_img = os.environ.get("BENCH_AMPLIFIER_AGENT_IMAGE")
+    if not configured_bin or not configured_img or not Path(configured_bin).is_file() or not shutil.which("docker"):
+        pytest.skip(
+            "Set BENCH_AMPLIFIER_AGENT_BIN and BENCH_AMPLIFIER_AGENT_IMAGE (sha256:...) to run Anthropic Docker preflight"
+        )
+
+    seen_paths: list[str] = []
+    seen_keys: list[str | None] = []
+
+    async def synth_anthropic(request: web.Request) -> web.StreamResponse:
+        raw = await request.read()
+        body = json.loads(raw.decode("utf-8")) if raw else {}
+        seen_paths.append(request.path)
+        seen_keys.append(request.headers.get("x-api-key"))
+        if request.path.endswith("/count_tokens"):
+            return web.json_response({"input_tokens": 470})
+        model = body.get("model", "claude-fable-5-2")
+        if body.get("stream"):
+            resp = web.StreamResponse(status=200, headers={"Content-Type": "text/event-stream"})
+            await resp.prepare(request)
+            events = [
+                ("message_start", {
+                    "type": "message_start",
+                    "message": {
+                        "id": "msg_preflight_anth_1",
+                        "type": "message",
+                        "role": "assistant",
+                        "model": model,
+                        "content": [],
+                        "stop_reason": None,
+                        "stop_sequence": None,
+                        "usage": {
+                            "input_tokens": 120,
+                            "cache_creation_input_tokens": 300,
+                            "cache_read_input_tokens": 50,
+                            "output_tokens": 1,
+                        },
+                    },
+                }),
+                ("content_block_start", {"type": "content_block_start", "index": 0, "content_block": {"type": "text", "text": ""}}),
+                ("content_block_delta", {"type": "content_block_delta", "index": 0, "delta": {"type": "text_delta", "text": "ANTHROPIC_CONTAINER_OK"}}),
+                ("content_block_stop", {"type": "content_block_stop", "index": 0}),
+                ("message_delta", {"type": "message_delta", "delta": {"stop_reason": "end_turn", "stop_sequence": None}, "usage": {"output_tokens": 18}}),
+                ("message_stop", {"type": "message_stop"}),
+            ]
+            for ev_name, ev in events:
+                await resp.write(f"event: {ev_name}\ndata: {json.dumps(ev)}\n\n".encode("utf-8"))
+            await resp.write_eof()
+            return resp
+        return web.json_response({
+            "id": "msg_preflight_anth_1",
+            "type": "message",
+            "role": "assistant",
+            "model": model,
+            "content": [{"type": "text", "text": "ANTHROPIC_CONTAINER_OK"}],
+            "stop_reason": "end_turn",
+            "usage": {"input_tokens": 120, "cache_creation_input_tokens": 300, "cache_read_input_tokens": 50, "output_tokens": 18},
+        })
+
+    up_app = web.Application()
+    up_app.router.add_route("POST", "/{tail:.*}", synth_anthropic)
+    up_runner = web.AppRunner(up_app, access_log=None)
+    await up_runner.setup()
+    up_site = web.TCPSite(up_runner, "127.0.0.1", 0)
+    await up_site.start()
+    up_port = up_site._server.sockets[0].getsockname()[1]  # type: ignore[union-attr]
+    up_url = f"http://127.0.0.1:{up_port}"
+
+    canary_key = "sk-ant-synthetic-container-preflight-canary"
+    budget = BudgetSpec(timeout_seconds=45.0, max_calls=3, max_output_tokens=8192, max_cost_usd=0.50)
+    proxy = MeteringProxy(
+        MeteringProxyConfig(
+            provider="anthropic",
+            upstream_base_url=up_url,
+            upstream_api_key=canary_key,
+            meter_jsonl_path=tmp_path / "meter-anth.jsonl",
+            pricing=PricingTable.default(),
+            budget=budget,
+            enable_tls=False,
+        )
+    )
+    driver = get_driver("amplifier-agent")
+    spec = TargetSpec(
+        id="preflight-aa-anthropic-container",
+        agent_type="amplifier-agent",
+        provider="anthropic",
+        model="claude-fable-5-2",
+        effort="medium",
+        executable=configured_bin,
+        container_image=configured_img,
+        require_tls=False,
+    )
+    ws = tmp_path / "ws"
+    ws.mkdir(mode=0o700)
+    home = tmp_path / "home"
+    prov = None
+    try:
+        proxy_url = await proxy.start()
+        prov = await driver.provision(
+            ProvisionContext(
+                attempt_id="preflight-aa-anth-container-1",
+                spec=spec,
+                budget=budget,
+                surface=LocalWorkspaceSurface(workspace_dir=ws),
+                home_dir=home,
+                proxy_url=proxy_url,
+                trial_token=proxy.trial_token,
+            )
+        )
+        assert prov.identity.isolation_tier == "container_isolated"
+        outcome = await driver.run_prompt(prov, "Reply with ANTHROPIC_CONTAINER_OK only.", timeout_seconds=45.0)
+        assert outcome.status == "completed", outcome
+        assert "ANTHROPIC_CONTAINER_OK" in outcome.output_text
+        assert "/v1/messages" in seen_paths
+        assert all(k == canary_key for k in seen_keys)
+        summary = proxy.summary(
+            declared_model="claude-fable-5-2",
+            declared_effort="medium",
+            declared_max_output_tokens=8192,
+        )
+        assert summary.call_count == 1
+        assert summary.completed_calls == 1
+        assert summary.observed_models == ("claude-fable-5-2",)
+        assert summary.observed_efforts == ("medium",)
+        assert summary.observed_max_output_tokens == (8192,)
+        assert summary.total_tokens == 488
+        assert summary.full_cost_usd == pytest.approx(0.00295, rel=1e-6)
+        assert summary.wire_mismatches == ()
+        assert canary_key not in (tmp_path / "meter-anth.jsonl").read_text(encoding="utf-8")
+    finally:
+        if prov is not None:
+            rcpt = await driver.teardown(prov)
+            assert rcpt.cleanup_status == "confirmed"
+        await proxy.stop()
+        await up_runner.cleanup()

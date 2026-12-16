@@ -414,3 +414,95 @@ async def test_concurrent_admission_prospective_cost_cap_no_redirects_and_traver
     finally:
         await proxy_cost.stop()
         await up_runner.cleanup()
+
+
+async def test_anthropic_count_tokens_utility_passthrough_and_exact_sse_total_tokens(tmp_path: Path):
+    """Free /v1/messages/count_tokens forwards with auth without consuming budget, polluting wire_mismatches,
+    or poisoning full_cost_usd; Anthropic SSE total_tokens reflects final message_delta output_tokens."""
+    async def upstream(request: web.Request, body: bytes) -> web.StreamResponse:
+        if request.path == "/v1/messages/count_tokens":
+            return web.json_response({"input_tokens": 470})
+        resp = web.StreamResponse(status=200, headers={"Content-Type": "text/event-stream"})
+        await resp.prepare(request)
+        events = [
+            ("message_start", {
+                "type": "message_start",
+                "message": {
+                    "id": "msg_1",
+                    "type": "message",
+                    "role": "assistant",
+                    "model": "claude-fable-5-2",
+                    "usage": {
+                        "input_tokens": 120,
+                        "cache_creation_input_tokens": 300,
+                        "cache_read_input_tokens": 50,
+                        "output_tokens": 1,
+                    },
+                },
+            }),
+            ("message_delta", {"type": "message_delta", "delta": {"stop_reason": "end_turn"}, "usage": {"output_tokens": 18}}),
+            ("message_stop", {"type": "message_stop"}),
+        ]
+        for ev_name, ev in events:
+            await resp.write(f"event: {ev_name}\ndata: {json.dumps(ev)}\n\n".encode("utf-8"))
+        await resp.write_eof()
+        return resp
+
+    up_runner, up_url, received = await _start_mock_upstream(upstream)
+    proxy = MeteringProxy(
+        MeteringProxyConfig(
+            provider="anthropic",
+            upstream_base_url=up_url,
+            upstream_api_key=REAL_CANARY_KEY,
+            meter_jsonl_path=tmp_path / "meter-anth-util.jsonl",
+            pricing=PricingTable.default(),
+            budget=BudgetSpec(max_calls=1, max_output_tokens=8192, max_cost_usd=0.50),
+        )
+    )
+    try:
+        proxy_url = await proxy.start()
+        async with aiohttp.ClientSession() as client:
+            # 1. Free count_tokens call succeeds with real key injected upstream and does NOT consume max_calls=1!
+            async with client.post(
+                f"{proxy_url}/v1/messages/count_tokens",
+                headers={"x-api-key": proxy.trial_token},
+                json={"model": "claude-fable-5-2", "messages": [{"role": "user", "content": "hi"}]},
+            ) as r_cnt:
+                assert r_cnt.status == 200
+                assert (await r_cnt.json()) == {"input_tokens": 470}
+
+            # 2. Real /v1/messages call still fits in max_calls=1!
+            async with client.post(
+                f"{proxy_url}/v1/messages",
+                headers={"x-api-key": proxy.trial_token},
+                json={
+                    "model": "claude-fable-5-2",
+                    "max_tokens": 8192,
+                    "output_config": {"effort": "medium"},
+                    "stream": True,
+                },
+            ) as r_msg:
+                assert r_msg.status == 200
+                await r_msg.text()
+
+        assert len(received) == 2
+        assert received[0]["headers"]["x-api-key"] == REAL_CANARY_KEY
+        assert received[1]["headers"]["x-api-key"] == REAL_CANARY_KEY
+        summary = proxy.summary(
+            declared_model="claude-fable-5-2",
+            declared_effort="medium",
+            declared_max_output_tokens=8192,
+        )
+        assert summary.call_count == 1
+        assert summary.completed_calls == 1
+        assert summary.input_tokens == 120
+        assert summary.cached_input_tokens == 50
+        assert summary.cache_write_tokens == 300
+        assert summary.output_tokens == 18
+        assert summary.total_tokens == 488  # 120 + 50 + 300 + 18 (not stale 471!)
+        assert summary.wire_mismatches == ()
+        # (120*5.0 + 50*0.5 + 300*6.25 + 18*25.0) / 1e6 = 0.00295
+        assert summary.full_cost_usd == pytest.approx(0.00295, rel=1e-6)
+    finally:
+        await proxy.stop()
+        await up_runner.cleanup()
