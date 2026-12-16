@@ -49,6 +49,7 @@ else:
     home = sys.argv[sys.argv.index("--home")+1] if "--home" in sys.argv else os.environ["CONSTELLATION_CODE_AGENT_HOME"]
     config = json.loads((Path(home)/"config.json").read_text())
     anthropic = config["model"]["kind"] == "anthropic-messages"
+    gemini = config["model"]["kind"] == "gemini"
     base = config["model"]["base_url"]
     token = Path(config["model"]["api_key_file"]).read_text()
     max_out = config["model"]["max_output_tokens"]
@@ -95,7 +96,7 @@ for line in sys.stdin:
             payload.update(max_tokens=max_out, output_config={"effort": effort},
                            messages=[{"role": "user", "content": instruction}])
         elif gemini:
-            url = base + "/v1beta/models/" + config["model"] + ":generateContent"
+            url = base + "/v1beta/models/" + config.get("model_name", config.get("model")) + ":generateContent"
             headers = {"x-goog-api-key": token}
             payload = {"generationConfig": {"maxOutputTokens": max_out, "thinkingConfig": {"thinkingLevel": effort.upper()}},
                        "contents": [{"role": "user", "parts": [{"text": instruction}]}]}
@@ -160,10 +161,11 @@ def mini_agent(tmp_path: Path) -> Path:
     return script
 
 
-@pytest.mark.parametrize("provider", ["openai", "anthropic"])
+@pytest.mark.parametrize("provider", ["openai", "anthropic", "gemini"])
 async def test_code_agent_provider_model_overlay_and_no_ambient_secrets(tmp_path, monkeypatch, provider):
     monkeypatch.setenv("OPENAI_API_KEY", "sk-host-canary-openai")
     monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-host-canary-anthropic")
+    monkeypatch.setenv("GOOGLE_API_KEY", "sk-host-canary-gemini")
     monkeypatch.setenv("AMBIENT_SECRET", "sk-host-canary-ambient")
     fake_bin = tmp_path / "agent"
     fake_bin.write_text("#!/bin/sh\nexit 0\n")
@@ -183,8 +185,9 @@ async def test_code_agent_provider_model_overlay_and_no_ambient_secrets(tmp_path
     ))
     try:
         config = json.loads((home / "engine/config.json").read_text())
-        assert config["model"]["kind"] == ("anthropic-messages" if provider == "anthropic" else "openai-responses")
-        assert config["model"]["base_url"] == "http://127.0.0.1:12345" + ("" if provider == "anthropic" else "/v1")
+        expected_kind = {"openai": "openai-responses", "anthropic": "anthropic-messages", "gemini": "gemini"}[provider]
+        assert config["model"]["kind"] == expected_kind
+        assert config["model"]["base_url"] == "http://127.0.0.1:12345" + ("" if provider in ("anthropic", "gemini") else "/v1")
         assert config["model"]["transient_retries"] == 2
         assert config["model"]["timeout_seconds"] == 77
         assert Path(config["model"]["api_key_file"]).read_text() == "bench-trial-dummy"
@@ -214,6 +217,7 @@ async def test_code_agent_model_overlay_cannot_replace_proxy_credentials(tmp_pat
 
 
 @pytest.mark.parametrize("target_type,provider", [("code-agent", "openai"), ("code-agent", "anthropic"),
+                                               ("code-agent", "gemini"),
                                                ("amplifier-agent", "anthropic"), ("amplifier-agent", "gemini")])
 async def test_loopsbench_acp_metering_verdict_and_reuse(tmp_path, monkeypatch, mini_agent, target_type, provider):
     canary = "sk-host-canary-" + provider

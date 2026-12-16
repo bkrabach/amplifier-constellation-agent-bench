@@ -201,8 +201,14 @@ def _extract_usage_from_dict(provider: str, obj: dict[str, Any]) -> dict[str, An
             reasoning = _int_or_none(usage.get("thoughtsTokenCount"))
             candidates = _int_or_none(usage.get("candidatesTokenCount"))
             # Gemini reports thoughts separately from candidates, but bills both as output.
+            # When all output tokens are spent on thinking (e.g. MAX_TOKENS before text),
+            # Google omits candidatesTokenCount while still reporting thoughtsTokenCount.
             # Normalize to inclusive output once, so pricing never adds reasoning again.
-            outp = candidates + (reasoning or 0) if candidates is not None else None
+            outp = (
+                (candidates or 0) + (reasoning or 0)
+                if (candidates is not None or reasoning is not None)
+                else None
+            )
             tot = _int_or_none(usage.get("totalTokenCount"))
             if inp is not None:
                 out["input_tokens"] = inp

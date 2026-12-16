@@ -155,10 +155,14 @@ class CodeAgentDriver:
             "allowed_roots": [str(workspace)],
             "worker_image": ctx.spec.worker_image,
             "model": {
-                "kind": "anthropic-messages" if ctx.spec.provider == "anthropic" else "openai-responses",
+                "kind": (
+                    "anthropic-messages"
+                    if ctx.spec.provider == "anthropic"
+                    else ("gemini" if ctx.spec.provider == "gemini" else "openai-responses")
+                ),
                 "model": ctx.spec.model,
                 "api_key_file": str(token_file),
-                "base_url": ctx.proxy_url.rstrip("/") + ("" if ctx.spec.provider == "anthropic" else "/v1"),
+                "base_url": ctx.proxy_url.rstrip("/") + ("" if ctx.spec.provider in ("anthropic", "gemini") else "/v1"),
                 "timeout_seconds": min(600.0, max(30.0, ctx.budget.timeout_seconds)),
                 "max_output_tokens": ctx.budget.max_output_tokens or 16384,
                 "reasoning_effort": ctx.spec.effort,

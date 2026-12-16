@@ -287,6 +287,30 @@ async def test_gemini_sse_usage_metadata_thinking_level_and_count_tokens_passthr
         await up_runner.cleanup()
 
 
+def test_gemini_thinking_only_max_tokens_bills_thoughts_as_output() -> None:
+    """When Google omits candidatesTokenCount on a thinking-only MAX_TOKENS turn, thoughts still bill cleanly."""
+    from constellation_agent_bench.meter import _extract_usage_from_dict
+
+    extracted = _extract_usage_from_dict(
+        "gemini",
+        {
+            "candidates": [{"finishReason": "MAX_TOKENS"}],
+            "usageMetadata": {
+                "promptTokenCount": 20680,
+                "cachedContentTokenCount": 18352,
+                "thoughtsTokenCount": 16384,
+                "totalTokenCount": 37064,
+            },
+        },
+    )
+    assert extracted["stop_reason"] == "max_tokens"
+    assert extracted["input_tokens"] == 20680
+    assert extracted["cached_input_tokens"] == 18352
+    assert extracted["reasoning_tokens"] == 16384
+    assert extracted["output_tokens"] == 16384
+    assert extracted["total_tokens"] == 37064
+
+
 @pytest.mark.parametrize("version,operation", [
     ("v1", "generateContent"), ("v1beta", "streamGenerateContent"),
 ])
