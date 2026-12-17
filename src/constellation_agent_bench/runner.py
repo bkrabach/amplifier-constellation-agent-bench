@@ -516,7 +516,12 @@ async def _execute_cell(
         provisioned = await driver.provision(ctx)
         ledger.transition(attempt_id, "running")
 
-        run_outcome = await driver.run_prompt(provisioned, cell.task.prompt, matrix.budget.timeout_seconds)
+        run_outcome = await driver.run_prompt(
+            provisioned,
+            cell.task.prompt,
+            matrix.budget.timeout_seconds,
+            follow_up_prompts=cell.task.follow_up_prompts,
+        )
         if proxy.budget_exceeded or run_outcome.status == "budget_exceeded":
             result_status = "budget_exceeded"
             passed = False

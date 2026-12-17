@@ -17,6 +17,7 @@ from ..models import (
     TargetRunOutcome,
     TargetSpec,
     TeardownReceipt,
+    TmuxContainerSurface,
     sha256_json,
 )
 from .base import (
@@ -35,6 +36,7 @@ from .container import (
     verify_docker_image_digest,
     write_container_bootstrap,
 )
+from .tmux_acp import provision_tmux, run_tmux_prompt, teardown_tmux, tmux_command, tmux_identity, tmux_root
 
 
 class NativeRuntimeDriver:
@@ -44,7 +46,10 @@ class NativeRuntimeDriver:
     driver_version = "native-runtime-driver/1"
 
     def supports_surface(self, surface_kind: str) -> bool:
-        return surface_kind == "local_workspace"
+        return surface_kind in ("local_workspace", "tmux_container")
+
+    def inspect_tmux_engine(self, spec: TargetSpec) -> EngineIdentity:
+        return tmux_identity(spec, self.driver_version, tmux_command(spec, ["agent-runtime", "acp"]))
 
     def _container_overlay(self, spec: TargetSpec) -> dict[str, Any]:
         raw = spec.config_overlay.get("container")
@@ -349,9 +354,43 @@ class NativeRuntimeDriver:
             await bridge.stop()
             raise
 
+    async def _provision_tmux(self, ctx: ProvisionContext) -> ProvisionedTarget:
+        assert isinstance(ctx.surface, TmuxContainerSurface)
+        root = tmux_root(ctx.attempt_id)
+        runtime_home = root + "/runtime"
+        key_env_name = "BENCH_PROXY_API_KEY"
+        endpoint_url = ctx.proxy_url.rstrip("/") + self._endpoint_suffix(ctx.spec.provider)
+        tls_ca = (root + "/ca-bundle.pem") if ctx.ca_bundle_path is not None else None
+        cfg = self._build_runtime_config(
+            ctx,
+            endpoint_url,
+            key_env_name,
+            workspace_str=ctx.surface.workdir,
+            tls_ca_file=tls_ca,
+        )
+        command = tmux_command(ctx.spec, ["agent-runtime", "acp"])
+        if ctx.spec.config_overlay.get("tmux_command") is None:
+            command = [command[0], "--home", runtime_home, "acp"]
+        env = {
+            "HOME": root,
+            "XDG_CONFIG_HOME": root + "/.config",
+            "XDG_DATA_HOME": root + "/.local/share",
+            "XDG_CACHE_HOME": root + "/.cache",
+            key_env_name: ctx.trial_token,
+        }
+        return await provision_tmux(
+            ctx,
+            identity=self.inspect_tmux_engine(ctx.spec),
+            command=command,
+            files={"runtime/runtime.json": json.dumps(cfg, indent=2) + "\n"},
+            env=env,
+        )
+
     async def provision(self, ctx: ProvisionContext) -> ProvisionedTarget:
+        if isinstance(ctx.surface, TmuxContainerSurface):
+            return await self._provision_tmux(ctx)
         if not isinstance(ctx.surface, LocalWorkspaceSurface):
-            raise ValueError("native driver currently requires LocalWorkspaceSurface")
+            raise ValueError(f"Unsupported surface for native driver: {type(ctx.surface).__name__}")
 
         ctx.home_dir.mkdir(parents=True, exist_ok=True)
         os.chmod(ctx.home_dir, 0o700)
@@ -405,8 +444,15 @@ class NativeRuntimeDriver:
         )
 
     async def run_prompt(
-        self, target: ProvisionedTarget, instruction: str, timeout_seconds: float
+        self,
+        target: ProvisionedTarget,
+        instruction: str,
+        timeout_seconds: float,
+        *,
+        follow_up_prompts: tuple[str, ...] = (),
     ) -> TargetRunOutcome:
+        if isinstance(target.surface, TmuxContainerSurface):
+            return await run_tmux_prompt(target, instruction, timeout_seconds, follow_up_prompts=follow_up_prompts)
         assert target.command is not None and target.cwd is not None
         return await run_acp_stdio_prompt(
             target.command,
@@ -415,9 +461,12 @@ class NativeRuntimeDriver:
             instruction=instruction,
             timeout_seconds=timeout_seconds,
             session_cwd=target.extra.get("session_cwd"),
+            follow_up_prompts=follow_up_prompts,
         )
 
     async def teardown(self, target: ProvisionedTarget) -> TeardownReceipt:
+        if isinstance(target.surface, TmuxContainerSurface):
+            return await teardown_tmux(target)
         errors: list[str] = []
         removed: list[str] = []
 

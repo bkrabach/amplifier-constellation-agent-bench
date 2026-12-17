@@ -1,0 +1,13 @@
+id: multiturn-policy-router-followup
+title: Multi-Turn Policy Router & Rate-Limiter Follow-Up Evolution
+category: multiturn
+timeout_seconds: 300
+follow_ups:
+  - prompt_turn2.md
+  - prompt_turn3.md
+protected_paths:
+  - pyproject.toml
+  - tests/test_baseline.py
+verifier_command:
+  - pytest
+  - -q

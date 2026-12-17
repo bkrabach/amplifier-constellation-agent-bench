@@ -351,9 +351,22 @@ async def test_e2e_matrix_run_incremental_reuse_and_cli_reports(tmp_path: Path):
 def test_universal_loopsbench_adapter_contract_and_verdict_ingestion(tmp_path: Path):
     """Proves edits reach the authoritative TmuxSession workspace, unsupported drivers fail fast,
     and post-run official verdict ingestion settles pending_external_verdict."""
-    # Unsupported driver for TmuxContainerSurface must fail fast!
-    with pytest.raises(ValueError, match="TmuxContainerSurface"):
-        ConstellationBenchAgent(target_type="native", model="gpt-6.2-sol")
+    from constellation_agent_bench.targets.base import _DRIVERS, register_driver
+
+    class _LocalOnlyStubDriver:
+        agent_type = "_local_only_stub"
+        driver_version = "stub/1"
+
+        def supports_surface(self, surface_kind: str) -> bool:
+            return surface_kind == "local_workspace"
+
+    register_driver(_LocalOnlyStubDriver())  # type: ignore[arg-type]
+    try:
+        # Unsupported driver for TmuxContainerSurface must fail fast!
+        with pytest.raises(ValueError, match="TmuxContainerSurface"):
+            ConstellationBenchAgent(target_type="_local_only_stub", model="gpt-6.2-sol")
+    finally:
+        _DRIVERS.pop("_local_only_stub", None)
 
     # Run a local synthetic upstream in a background thread/loop via subprocess-free async bridge
     ws = tmp_path / "container_ws"

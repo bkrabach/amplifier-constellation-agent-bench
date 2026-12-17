@@ -62,7 +62,12 @@ class ScriptedFixtureDriver:
         )
 
     async def run_prompt(
-        self, target: ProvisionedTarget, instruction: str, timeout_seconds: float
+        self,
+        target: ProvisionedTarget,
+        instruction: str,
+        timeout_seconds: float,
+        *,
+        follow_up_prompts: tuple[str, ...] = (),
     ) -> TargetRunOutcome:
         started = time.monotonic()
         overlay = target.spec.config_overlay
@@ -148,7 +153,7 @@ class ScriptedFixtureDriver:
             stop_reason="end_turn",
             output_text="\n".join(replies),
             duration_seconds=time.monotonic() - started,
-            metadata={"mode": mode, "calls_sent": num_calls},
+            metadata={"mode": mode, "calls_sent": num_calls, "turns_completed": 1 + len(follow_up_prompts)},
         )
 
     def _apply_edits(self, surface: Any, edits: dict[str, str]) -> None:

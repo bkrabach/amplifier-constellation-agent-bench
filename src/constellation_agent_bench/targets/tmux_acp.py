@@ -79,7 +79,22 @@ def request(number, method, params):
                     raise RuntimeError("ACP public output exceeds 128 KiB")
         if "method" in message and "id" in message:
             if message["method"] == "session/request_permission":
-                reply = {"result": {"outcome": {"outcome": "cancelled"}}}
+                chosen = None
+                if payload.get("auto_approve_permissions"):
+                    opts = message.get("params", {}).get("options", [])
+                    for want in ("allow_always", "allow_once"):
+                        for opt in opts if isinstance(opts, list) else []:
+                            if isinstance(opt, dict) and opt.get("kind") == want:
+                                oid = opt.get("optionId") or opt.get("option_id")
+                                if isinstance(oid, str) and oid:
+                                    chosen = oid
+                                    break
+                        if chosen:
+                            break
+                if chosen:
+                    reply = {"result": {"outcome": {"outcome": "selected", "optionId": chosen}}}
+                else:
+                    reply = {"result": {"outcome": {"outcome": "cancelled"}}}
             else:
                 reply = {"error": {"code": -32601, "message": "Unsupported client callback"}}
             send({"jsonrpc": "2.0", "id": message["id"], **reply})
@@ -96,15 +111,36 @@ try:
                                    stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                    stderr=stderr, start_new_session=True)
         selector.register(process.stdout, selectors.EVENT_READ)
-        init = request(1, "initialize", {"protocolVersion": 1, "clientCapabilities": {}})
-        session = request(2, "session/new", {"cwd": payload["workdir"], "mcpServers": []})
-        result = request(3, "session/prompt", {
-            "sessionId": session["sessionId"],
-            "prompt": [{"type": "text", "text": payload["instruction"]}],
-        })
-        stop = result.get("stopReason")
+        req_id = 1
+        init = request(req_id, "initialize", {"protocolVersion": 1, "clientCapabilities": {}})
+        req_id += 1
+        if payload.get("acp_auth_method"):
+            request(req_id, "authenticate", {"methodId": payload["acp_auth_method"]})
+            req_id += 1
+        session = request(req_id, "session/new", {"cwd": payload["workdir"], "mcpServers": []})
+        req_id += 1
+        sid = session["sessionId"]
+        if payload.get("acp_mode"):
+            request(req_id, "session/set_mode", {"sessionId": sid, "modeId": payload["acp_mode"]})
+            req_id += 1
+        if payload.get("acp_model"):
+            request(req_id, "session/set_model", {"sessionId": sid, "modelId": payload["acp_model"]})
+            req_id += 1
+        all_prompts = [payload["instruction"], *payload.get("follow_up_prompts", [])]
+        stop = None
+        turns_completed = 0
+        for prompt_text in all_prompts:
+            result = request(req_id, "session/prompt", {
+                "sessionId": sid,
+                "prompt": [{"type": "text", "text": prompt_text}],
+            })
+            req_id += 1
+            stop = result.get("stopReason")
+            turns_completed += 1
         outcome = {"status": "budget_exceeded" if stop == "budget_exceeded" else "completed",
-                   "stop_reason": stop, "metadata": {"agent_info": init.get("agentInfo")}}
+                   "stop_reason": stop, "metadata": {"agent_info": init.get("agentInfo"),
+                                                     "turns_total": len(all_prompts),
+                                                     "turns_completed": turns_completed}}
 except TimeoutError as exc:
     outcome = {"status": "timed_out", "stop_reason": "timeout", "error": str(exc)}
 except Exception as exc:
@@ -297,14 +333,28 @@ async def _read_outcome(surface: TmuxContainerSurface, root: str) -> dict | None
             return json.loads(data)
 
 
-async def run_tmux_prompt(target: ProvisionedTarget, instruction: str, timeout_seconds: float) -> TargetRunOutcome:
+async def run_tmux_prompt(
+    target: ProvisionedTarget,
+    instruction: str,
+    timeout_seconds: float,
+    *,
+    follow_up_prompts: tuple[str, ...] = (),
+) -> TargetRunOutcome:
     assert isinstance(target.surface, TmuxContainerSurface)
     started = time.monotonic()
     root = target.extra["tmux_root"]
     try:
         await _write(target.surface, root, {"prompt.json": json.dumps({
-            "command": target.command, "env": target.env, "workdir": target.surface.workdir,
-            "instruction": instruction, "timeout_seconds": timeout_seconds,
+            "command": target.command,
+            "env": target.env,
+            "workdir": target.surface.workdir,
+            "instruction": instruction,
+            "follow_up_prompts": list(follow_up_prompts),
+            "timeout_seconds": timeout_seconds,
+            "acp_mode": target.extra.get("acp_mode"),
+            "acp_model": target.extra.get("acp_model"),
+            "acp_auth_method": target.extra.get("acp_auth_method"),
+            "auto_approve_permissions": bool(target.extra.get("auto_approve_permissions", False)),
         })})
         # Background only the remote supervisor; the host event loop keeps serving MeteringProxy.
         launch = (

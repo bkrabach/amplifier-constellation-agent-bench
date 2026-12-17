@@ -18,6 +18,7 @@ from ..models import (
     TargetRunOutcome,
     TargetSpec,
     TeardownReceipt,
+    TmuxContainerSurface,
     sha256_json,
 )
 from .base import (
@@ -37,6 +38,7 @@ from .container import (
     verify_docker_image_digest,
     write_container_bootstrap,
 )
+from .tmux_acp import provision_tmux, run_tmux_prompt, teardown_tmux, tmux_command, tmux_identity, tmux_root
 
 
 def _default_provider_env(provider: str) -> tuple[str, str, str]:
@@ -72,7 +74,11 @@ class GenericACPDriver:
     driver_version = "generic-acp-driver/1"
 
     def supports_surface(self, surface_kind: str) -> bool:
-        return surface_kind == "local_workspace"
+        return surface_kind in ("local_workspace", "tmux_container")
+
+    def inspect_tmux_engine(self, spec: TargetSpec) -> EngineIdentity:
+        default_cmd = [spec.executable or "generic-acp"]
+        return tmux_identity(spec, self.driver_version, tmux_command(spec, default_cmd))
 
     def _container_overlay(self, spec: TargetSpec) -> dict[str, Any]:
         raw = spec.config_overlay.get("container")
@@ -368,9 +374,69 @@ class GenericACPDriver:
             await bridge.stop()
             raise
 
+    async def _provision_tmux(self, ctx: ProvisionContext) -> ProvisionedTarget:
+        assert isinstance(ctx.surface, TmuxContainerSurface)
+        root = tmux_root(ctx.attempt_id)
+        agent_home = root + "/agent"
+        key_env, url_env, suffix = self._resolve_provider_wiring(ctx.spec)
+        proxy_origin = ctx.proxy_url.rstrip("/")
+        proxy_base_url = proxy_origin + suffix
+
+        cfg_spec = ctx.spec.config_overlay.get("config_file")
+        cfg_rel = str(cfg_spec.get("path", "config.json")).lstrip("/") if isinstance(cfg_spec, dict) else ""
+        cfg_remote_path = f"{agent_home}/{cfg_rel}" if cfg_rel else ""
+
+        mapping = self._placeholder_map(
+            ctx,
+            home_str=agent_home,
+            workspace_str=ctx.surface.workdir,
+            config_file_str=cfg_remote_path,
+            proxy_origin=proxy_origin,
+            proxy_base_url=proxy_base_url,
+        )
+        files: dict[str, str] = {"agent/.keep": ""}
+        if isinstance(cfg_spec, dict) and cfg_rel:
+            files[f"agent/{cfg_rel}"] = self._serialize_config_file(cfg_spec, mapping)
+
+        env: dict[str, str] = {
+            "HOME": agent_home,
+            "XDG_CONFIG_HOME": agent_home + "/.config",
+            "XDG_DATA_HOME": agent_home + "/.local/share",
+            "XDG_CACHE_HOME": agent_home + "/.cache",
+            "PYTHONDONTWRITEBYTECODE": "1",
+            key_env: ctx.trial_token,
+            url_env: proxy_base_url,
+        }
+        env.update(self._extra_user_env(ctx.spec, mapping))
+
+        rendered_args = self._render_args(ctx.spec, mapping)
+        raw_tmux_cmd = ctx.spec.config_overlay.get("tmux_command")
+        if raw_tmux_cmd is not None:
+            command = [_substitute_placeholders(str(a), mapping) for a in tmux_command(ctx.spec, [])]
+        else:
+            base_exe = ctx.spec.executable or "generic-acp"
+            command = [base_exe, *rendered_args]
+
+        target = await provision_tmux(
+            ctx,
+            identity=self.inspect_tmux_engine(ctx.spec),
+            command=command,
+            files=files,
+            env=env,
+        )
+        target.extra.update(
+            acp_mode=ctx.spec.config_overlay.get("acp_mode"),
+            acp_model=ctx.spec.config_overlay.get("acp_model"),
+            acp_auth_method=ctx.spec.config_overlay.get("acp_auth_method"),
+            auto_approve_permissions=bool(ctx.spec.config_overlay.get("auto_approve_in_container", False)),
+        )
+        return target
+
     async def provision(self, ctx: ProvisionContext) -> ProvisionedTarget:
+        if isinstance(ctx.surface, TmuxContainerSurface):
+            return await self._provision_tmux(ctx)
         if not isinstance(ctx.surface, LocalWorkspaceSurface):
-            raise ValueError("generic-acp driver currently requires LocalWorkspaceSurface")
+            raise ValueError(f"Unsupported surface for generic-acp driver: {type(ctx.surface).__name__}")
 
         ctx.home_dir.mkdir(parents=True, exist_ok=True)
         os.chmod(ctx.home_dir, 0o700)
@@ -440,8 +506,15 @@ class GenericACPDriver:
         )
 
     async def run_prompt(
-        self, target: ProvisionedTarget, instruction: str, timeout_seconds: float
+        self,
+        target: ProvisionedTarget,
+        instruction: str,
+        timeout_seconds: float,
+        *,
+        follow_up_prompts: tuple[str, ...] = (),
     ) -> TargetRunOutcome:
+        if isinstance(target.surface, TmuxContainerSurface):
+            return await run_tmux_prompt(target, instruction, timeout_seconds, follow_up_prompts=follow_up_prompts)
         assert target.command is not None and target.cwd is not None
         return await run_acp_stdio_prompt(
             target.command,
@@ -454,9 +527,12 @@ class GenericACPDriver:
             acp_model=target.extra.get("acp_model"),
             acp_auth_method=target.extra.get("acp_auth_method"),
             auto_approve_permissions=bool(target.extra.get("auto_approve_permissions", False)),
+            follow_up_prompts=follow_up_prompts,
         )
 
     async def teardown(self, target: ProvisionedTarget) -> TeardownReceipt:
+        if isinstance(target.surface, TmuxContainerSurface):
+            return await teardown_tmux(target)
         errors: list[str] = []
         removed: list[str] = []
 

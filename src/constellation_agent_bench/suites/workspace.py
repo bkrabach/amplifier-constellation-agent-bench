@@ -64,12 +64,21 @@ def load_workspace_task(task_dir: Path) -> TaskSpec:
     timeout_seconds = float(raw.get("timeout_seconds", 180.0))
     protected = tuple(str(p) for p in raw.get("protected_paths", []))
     verifier_cmd = [str(c) for c in raw.get("verifier_command", ["pytest", "-q"])]
+    follow_up_files = [str(p) for p in raw.get("follow_ups", [])]
+    follow_up_texts: list[str] = []
 
     task_hasher = hashlib.sha256()
     task_hasher.update(meta_path.read_bytes())
     task_hasher.update(b"\x00")
     task_hasher.update(prompt_path.read_bytes())
     task_hasher.update(b"\x00")
+    for fu_rel in follow_up_files:
+        fu_path = (tdir / fu_rel).resolve()
+        if not fu_path.is_relative_to(tdir) or not fu_path.is_file():
+            raise FileNotFoundError(f"Task package {tdir} missing follow-up prompt: {fu_rel}")
+        fu_bytes = fu_path.read_bytes()
+        task_hasher.update(fu_rel.encode("utf-8") + b"\x00" + fu_bytes + b"\x00")
+        follow_up_texts.append(fu_bytes.decode("utf-8"))
     task_hasher.update(hash_tree(ws_dir).encode("ascii"))
 
     verifier_runtime = f"python-{sys.version_info.major}.{sys.version_info.minor}"
@@ -88,6 +97,7 @@ def load_workspace_task(task_dir: Path) -> TaskSpec:
         task_sha256=task_hasher.hexdigest(),
         verifier_sha256=hash_tree(ver_dir),
         verifier_runtime=verifier_runtime,
+        follow_up_prompts=tuple(follow_up_texts),
     )
 
 

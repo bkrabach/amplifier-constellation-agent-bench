@@ -223,10 +223,15 @@ class CodeAgentDriver:
         )
 
     async def run_prompt(
-        self, target: ProvisionedTarget, instruction: str, timeout_seconds: float
+        self,
+        target: ProvisionedTarget,
+        instruction: str,
+        timeout_seconds: float,
+        *,
+        follow_up_prompts: tuple[str, ...] = (),
     ) -> TargetRunOutcome:
         if isinstance(target.surface, TmuxContainerSurface):
-            return await run_tmux_prompt(target, instruction, timeout_seconds)
+            return await run_tmux_prompt(target, instruction, timeout_seconds, follow_up_prompts=follow_up_prompts)
         assert target.command is not None and target.cwd is not None
         return await run_acp_stdio_prompt(
             target.command,
@@ -234,6 +239,7 @@ class CodeAgentDriver:
             env=target.env,
             instruction=instruction,
             timeout_seconds=timeout_seconds,
+            follow_up_prompts=follow_up_prompts,
         )
 
     async def teardown(self, target: ProvisionedTarget) -> TeardownReceipt:

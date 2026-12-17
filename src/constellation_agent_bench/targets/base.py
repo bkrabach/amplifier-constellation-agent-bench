@@ -83,7 +83,12 @@ class TargetDriver(Protocol):
     async def provision(self, ctx: ProvisionContext) -> ProvisionedTarget: ...
 
     async def run_prompt(
-        self, target: ProvisionedTarget, instruction: str, timeout_seconds: float
+        self,
+        target: ProvisionedTarget,
+        instruction: str,
+        timeout_seconds: float,
+        *,
+        follow_up_prompts: tuple[str, ...] = (),
     ) -> TargetRunOutcome: ...
 
     async def teardown(self, target: ProvisionedTarget) -> TeardownReceipt: ...
@@ -149,9 +154,11 @@ async def run_acp_stdio_prompt(
     acp_model: str | None = None,
     acp_auth_method: str | None = None,
     auto_approve_permissions: bool = False,
+    follow_up_prompts: tuple[str, ...] = (),
 ) -> TargetRunOutcome:
-    """Execute one ACP initialize -> new_session -> prompt lifecycle over stdio."""
+    """Execute one or more sequential ACP prompts inside a single live session over stdio."""
     started = time.monotonic()
+    deadline = started + timeout_seconds
     client = _BenchACPClient(auto_approve_permissions=auto_approve_permissions)
     if not command:
         return TargetRunOutcome(status="infra_error", error="Empty ACP command")
@@ -164,9 +171,12 @@ async def run_acp_stdio_prompt(
                 conn.initialize(protocol_version=acp.PROTOCOL_VERSION), timeout=30.0
             )
             agent_info = init_resp.agent_info
-            meta = {
+            all_prompts = (instruction, *follow_up_prompts)
+            meta: dict[str, Any] = {
                 "backend_name": getattr(agent_info, "name", None),
                 "backend_version": getattr(agent_info, "version", None),
+                "turns_total": len(all_prompts),
+                "turns_completed": 0,
             }
             if acp_auth_method and hasattr(conn, "authenticate"):
                 await asyncio.wait_for(conn.authenticate(method_id=acp_auth_method), timeout=20.0)
@@ -179,11 +189,17 @@ async def run_acp_stdio_prompt(
             if acp_model and hasattr(conn, "set_session_model"):
                 await asyncio.wait_for(conn.set_session_model(model_id=acp_model, session_id=sid), timeout=15.0)
             try:
-                prompt_resp = await asyncio.wait_for(
-                    conn.prompt(session_id=sid, prompt=[TextContentBlock(type="text", text=instruction)]),
-                    timeout=timeout_seconds,
-                )
-                stop_reason = getattr(prompt_resp, "stop_reason", None)
+                stop_reason: str | None = None
+                for turn_idx, prompt_text in enumerate(all_prompts):
+                    remaining = deadline - time.monotonic()
+                    if remaining <= 0:
+                        raise TimeoutError()
+                    prompt_resp = await asyncio.wait_for(
+                        conn.prompt(session_id=sid, prompt=[TextContentBlock(type="text", text=prompt_text)]),
+                        timeout=remaining,
+                    )
+                    stop_reason = getattr(prompt_resp, "stop_reason", None)
+                    meta["turns_completed"] = turn_idx + 1
                 status = "completed" if stop_reason in ("end_turn", None) else "completed"
                 return TargetRunOutcome(
                     status=status,  # type: ignore[arg-type]

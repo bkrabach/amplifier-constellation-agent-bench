@@ -1,0 +1,10 @@
+id: largerepo-workflow-engine-evolution
+title: Larger-Repo Multi-Module DAG Workflow Engine Debugging & Checkpoint Evolution
+category: largerepo
+timeout_seconds: 420
+protected_paths:
+  - pyproject.toml
+  - tests/test_smoke.py
+verifier_command:
+  - pytest
+  - -q

@@ -435,6 +435,7 @@ class TaskSpec:
     task_sha256: str
     verifier_sha256: str
     verifier_runtime: str
+    follow_up_prompts: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
