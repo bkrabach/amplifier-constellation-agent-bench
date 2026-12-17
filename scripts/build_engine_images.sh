@@ -198,14 +198,23 @@ if want codex; then
 fi
 
 if want amplifier-app-acp; then
-  echo "=== [amplifier-app-acp] Cloning microsoft/amplifier-app-acp v${AMPLIFIER_APP_ACP_VERSION} ==="
+  ACP_REF="${AMPLIFIER_APP_ACP_REF:-v${AMPLIFIER_APP_ACP_VERSION}}"
+  ACP_TAG_SUFFIX="${AMPLIFIER_APP_ACP_TAG:-${AMPLIFIER_APP_ACP_VERSION}}"
+  echo "=== [amplifier-app-acp] Cloning microsoft/amplifier-app-acp (${ACP_REF}) ==="
   mkdir -p "$STAGE/amplifier-app-acp"
-  git clone --depth 1 --branch "v${AMPLIFIER_APP_ACP_VERSION}" \
-    "https://github.com/microsoft/amplifier-app-acp.git" "$STAGE/amplifier-app-acp/amplifier-app-acp"
+  if [[ "$ACP_REF" =~ ^[0-9a-f]{7,40}$ ]]; then
+    git init -q "$STAGE/amplifier-app-acp/amplifier-app-acp"
+    git -C "$STAGE/amplifier-app-acp/amplifier-app-acp" remote add origin "https://github.com/microsoft/amplifier-app-acp.git"
+    git -C "$STAGE/amplifier-app-acp/amplifier-app-acp" fetch --depth 1 origin "$ACP_REF"
+    git -C "$STAGE/amplifier-app-acp/amplifier-app-acp" checkout --detach FETCH_HEAD
+  else
+    git clone --depth 1 --branch "$ACP_REF" \
+      "https://github.com/microsoft/amplifier-app-acp.git" "$STAGE/amplifier-app-acp/amplifier-app-acp"
+  fi
   cp "$(command -v uv)" "$STAGE/amplifier-app-acp/uv"
   cp "$REPO_ROOT/docker/amplifier-app-acp-bundle.md" "$STAGE/amplifier-app-acp/amplifier-app-acp-bundle.md"
   cp "$REPO_ROOT/docker/amplifier-app-acp-agent.json" "$STAGE/amplifier-app-acp/amplifier-app-acp-agent.json"
-  TAG="constellation-bench-polyglot-amplifier-app-acp:${AMPLIFIER_APP_ACP_VERSION}"
+  TAG="constellation-bench-polyglot-amplifier-app-acp:${ACP_TAG_SUFFIX}"
   docker build \
     --build-arg "BASE_IMAGE=${BASE_IMAGE}" \
     -t "$TAG" \
