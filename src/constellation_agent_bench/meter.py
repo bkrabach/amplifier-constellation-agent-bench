@@ -8,7 +8,7 @@ import re
 import secrets
 import time
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qsl, urlencode, urlsplit
@@ -42,6 +42,9 @@ DEFAULT_ALLOWLIST_PATHS: dict[str, tuple[str, ...]] = {
     "chat-completions": _OPENAI_COMPAT_PATHS,
     "vllm": _OPENAI_COMPAT_PATHS,
     "local": _OPENAI_COMPAT_PATHS,
+    "ghcp": _OPENAI_COMPAT_PATHS,
+    "chatgpt-oauth": _OPENAI_COMPAT_PATHS,
+    "chatgpt-codex": _OPENAI_COMPAT_PATHS,
     "anthropic": ("/v1/messages", "/messages"),
     "gemini": ("/v1beta/models/", "/v1/models/"),
     "generic": ("/v1/", "/"),
@@ -55,6 +58,9 @@ DEFAULT_UTILITY_PATHS: dict[str, tuple[str, ...]] = {
     "chat-completions": ("/v1/models", "/models"),
     "vllm": ("/v1/models", "/models"),
     "local": ("/v1/models", "/models"),
+    "ghcp": ("/v1/models", "/models"),
+    "chatgpt-oauth": ("/v1/models", "/models"),
+    "chatgpt-codex": ("/v1/models", "/models"),
     "anthropic": ("/v1/messages/count_tokens", "/messages/count_tokens"),
     "gemini": ("/v1beta/models", "/v1/models"),
 }
@@ -299,12 +305,17 @@ class _StreamShadowParser:
 
     def feed(self, chunk: bytes) -> None:
         if not self.is_sse:
-            if not self._json_overflow:
-                if len(self._json_buf) + len(chunk) <= 2 * 1024 * 1024:
-                    self._json_buf.extend(chunk)
-                else:
-                    self._json_overflow = True
-            return
+            if not self._json_buf and chunk.lstrip().startswith((b"event:", b"data:")):
+                # Some upstreams (e.g. chatgpt.com/backend-api/codex/responses) stream SSE
+                # without setting a `Content-Type: text/event-stream` response header.
+                self.is_sse = True
+            else:
+                if not self._json_overflow:
+                    if len(self._json_buf) + len(chunk) <= 2 * 1024 * 1024:
+                        self._json_buf.extend(chunk)
+                    else:
+                        self._json_overflow = True
+                return
         self._buf.extend(chunk)
         while b"\n" in self._buf:
             idx = self._buf.index(b"\n")
@@ -393,6 +404,8 @@ class MeteringProxyConfig:
     ci_events_path: Path | None = None
     upstream_ssl_verify: bool = True
     request_timeout_seconds: float = 300.0
+    extra_upstream_headers: dict[str, str] = field(default_factory=dict)
+    strip_v1_prefix: bool = False
 
 
 class MeteringProxy:
@@ -438,6 +451,8 @@ class MeteringProxy:
 
     def _build_upstream_url(self, request: web.Request) -> str:
         rel_path = request.path
+        if self.config.strip_v1_prefix and rel_path.startswith("/v1/"):
+            rel_path = rel_path[3:]
         if self._upstream_base_path and (
             rel_path.startswith(self._upstream_base_path + "/") or rel_path == self._upstream_base_path
         ):
@@ -493,7 +508,30 @@ class MeteringProxy:
                 headers["x-goog-api-key"] = self.config.upstream_api_key
             else:
                 headers["Authorization"] = f"Bearer {self.config.upstream_api_key}"
+        for k, v in self.config.extra_upstream_headers.items():
+            headers[k] = v
         return headers
+
+    def _normalize_upstream_body(self, path: str, body: bytes) -> bytes:
+        """Apply minimal upstream compatibility requirements (e.g. ChatGPT Codex store=false)."""
+        if self.config.provider not in ("chatgpt-oauth", "chatgpt-codex") or not path.endswith("/responses"):
+            return body
+        try:
+            payload = json.loads(body.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            return body
+        if not isinstance(payload, dict):
+            return body
+        changed = False
+        if payload.get("store") is not False:
+            payload["store"] = False
+            changed = True
+        if not payload.get("instructions"):
+            payload["instructions"] = "You are an expert software engineering assistant."
+            changed = True
+        if not changed:
+            return body
+        return json.dumps(payload, separators=(",", ":")).encode("utf-8")
 
     def _append_record(self, record: MeterCallRecord) -> None:
         self.calls.append(record)
@@ -749,7 +787,10 @@ class MeteringProxy:
         get_catalog = (
             (self.config.provider == "gemini" and path in DEFAULT_UTILITY_PATHS["gemini"])
             or (
-                self.config.provider in ("xai", "openai-compatible", "chat-completions", "vllm", "local")
+                self.config.provider in (
+                    "xai", "openai-compatible", "chat-completions", "vllm", "local",
+                    "ghcp", "chatgpt-oauth", "chatgpt-codex",
+                )
                 and path in DEFAULT_UTILITY_PATHS.get(self.config.provider, ())
             )
         )
@@ -798,6 +839,7 @@ class MeteringProxy:
                 )
 
         upstream_url = self._build_upstream_url(request)
+        upstream_body = self._normalize_upstream_body(path, body)
 
         assert self._client is not None
         first_byte_at: float | None = None
@@ -811,7 +853,7 @@ class MeteringProxy:
                 request.method,
                 upstream_url,
                 headers=self._upstream_headers(request),
-                data=body,
+                data=upstream_body,
                 allow_redirects=False,
                 ssl=None if self.config.upstream_ssl_verify else False,
             ) as upstream_resp:

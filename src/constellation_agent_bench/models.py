@@ -211,7 +211,10 @@ class PricingTable:
         found = self.rates.get(f"{provider}:{model}") or self.rates.get(model)
         if found is not None:
             return found
-        if provider in ("openai-compatible", "chat-completions", "vllm", "local"):
+        if provider in (
+            "openai-compatible", "chat-completions", "vllm", "local",
+            "ghcp", "chatgpt-oauth", "chatgpt-codex",
+        ):
             return self.rates.get(f"{provider}:*") or PricingRate(0.0, 0.0, 0.0, 0.0, "openai_inclusive")
         return None
 

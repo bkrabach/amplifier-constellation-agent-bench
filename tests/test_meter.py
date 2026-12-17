@@ -989,3 +989,114 @@ async def test_openai_compatible_optional_key_and_zero_cost_local_pricing(tmp_pa
     finally:
         await proxy.stop()
         await up_runner.cleanup()
+
+
+async def test_stage3_plan_auth_routes_strip_v1_inject_headers_and_meter_zero_cost(tmp_path: Path) -> None:
+    """GHCP and ChatGPT Plan routes strip /v1, inject host headers, normalize store=false, and bill $0.00."""
+    from constellation_agent_bench.models import TargetSpec
+    from constellation_agent_bench.runner import _resolve_chatgpt_plan_auth
+
+    seen: list[tuple[str, dict[str, str], dict[str, object]]] = []
+
+    async def plan_upstream(request: web.Request, body: bytes) -> web.StreamResponse:
+        payload = json.loads(body.decode("utf-8")) if body else {}
+        seen.append((request.path, {k.lower(): v for k, v in request.headers.items()}, payload))
+        return web.json_response({
+            "id": "resp_plan_1",
+            "status": "completed",
+            "model": "gpt-6.3-astra",
+            "usage": {"input_tokens": 200, "output_tokens": 30, "total_tokens": 230},
+        })
+
+    # Verify both flat (chatgpt-oauth) and nested (chatgpt-codex) JSON auth files parse read-only without mutation.
+    flat_file = tmp_path / "oauth.json"
+    flat_content = json.dumps({"auth_mode": "oauth", "access_token": "tok-flat-1", "account_id": "acct-flat-1"})
+    flat_file.write_text(flat_content, encoding="utf-8")
+    nested_file = tmp_path / "codex.json"
+    nested_content = json.dumps({"auth_mode": "chatgpt", "tokens": {"access_token": "tok-nested-1", "account_id": "acct-nested-1"}})
+    nested_file.write_text(nested_content, encoding="utf-8")
+
+    tok_f, hdr_f, strip_f = _resolve_chatgpt_plan_auth(
+        TargetSpec(id="t-flat", agent_type="native", provider="chatgpt-oauth", model="gpt-6.3-astra", api_key_file=str(flat_file))
+    )
+    tok_n, hdr_n, strip_n = _resolve_chatgpt_plan_auth(
+        TargetSpec(id="t-nested", agent_type="native", provider="chatgpt-codex", model="gpt-6.3-astra", api_key_file=str(nested_file))
+    )
+    assert tok_f == "tok-flat-1" and hdr_f["ChatGPT-Account-Id"] == "acct-flat-1" and strip_f is True
+    assert tok_n == "tok-nested-1" and hdr_n["ChatGPT-Account-Id"] == "acct-nested-1" and strip_n is True
+    assert flat_file.read_text(encoding="utf-8") == flat_content
+    assert nested_file.read_text(encoding="utf-8") == nested_content
+
+    up_runner, up_url, _ = await _start_mock_upstream(plan_upstream)
+    proxy_ghcp = MeteringProxy(
+        MeteringProxyConfig(
+            provider="ghcp",
+            upstream_base_url=up_url,
+            upstream_api_key="gho_synthetic_test_token",
+            meter_jsonl_path=tmp_path / "meter-ghcp.jsonl",
+            pricing=PricingTable.default(),
+            budget=BudgetSpec(max_calls=3, max_output_tokens=16384, max_cost_usd=1.0),
+            extra_upstream_headers={"Copilot-Integration-Id": "vscode-chat"},
+            strip_v1_prefix=True,
+        )
+    )
+    proxy_codex = MeteringProxy(
+        MeteringProxyConfig(
+            provider="chatgpt-codex",
+            upstream_base_url=up_url,
+            upstream_api_key="eyJsynthetic.access.token",
+            meter_jsonl_path=tmp_path / "meter-codex.jsonl",
+            pricing=PricingTable.default(),
+            budget=BudgetSpec(max_calls=3, max_output_tokens=16384, max_cost_usd=1.0),
+            extra_upstream_headers={"ChatGPT-Account-Id": "acct-test-123"},
+            strip_v1_prefix=True,
+        )
+    )
+    try:
+        ghcp_url = await proxy_ghcp.start()
+        codex_url = await proxy_codex.start()
+        async with aiohttp.ClientSession() as client:
+            async with client.post(
+                f"{ghcp_url}/v1/responses",
+                headers={"Authorization": f"Bearer {proxy_ghcp.trial_token}"},
+                json={"model": "gpt-6.3-astra", "input": "hi", "max_output_tokens": 16384},
+            ) as resp:
+                assert resp.status == 200
+                await resp.json()
+            async with client.post(
+                f"{codex_url}/v1/responses",
+                headers={"Authorization": f"Bearer {proxy_codex.trial_token}"},
+                json={"model": "gpt-6.3-astra", "input": "hi", "max_output_tokens": 16384},
+            ) as resp:
+                assert resp.status == 200
+                await resp.json()
+
+        assert seen[0][0] == "/responses"
+        assert seen[0][1]["copilot-integration-id"] == "vscode-chat"
+        assert seen[0][1]["authorization"] == "Bearer gho_synthetic_test_token"
+
+        assert seen[1][0] == "/responses"
+        assert seen[1][1]["chatgpt-account-id"] == "acct-test-123"
+        assert seen[1][2]["store"] is False
+        assert bool(seen[1][2].get("instructions"))
+
+        s_ghcp = proxy_ghcp.summary(declared_model="gpt-6.3-astra", declared_effort=None, declared_max_output_tokens=16384)
+        s_codex = proxy_codex.summary(declared_model="gpt-6.3-astra", declared_effort=None, declared_max_output_tokens=16384)
+        assert s_ghcp.completed_calls == 1 and s_ghcp.full_cost_usd == 0.0 and s_ghcp.input_tokens == 200
+        assert s_codex.completed_calls == 1 and s_codex.full_cost_usd == 0.0 and s_codex.output_tokens == 30
+
+        # Also verify SSE auto-detection when upstream omits Content-Type: text/event-stream.
+        from constellation_agent_bench.meter import _StreamShadowParser
+        p = _StreamShadowParser("chatgpt-oauth", is_sse=False)
+        p.feed(
+            b'event: response.completed\n'
+            b'data: {"type":"response.completed","response":{"status":"completed","model":"gpt-6.3-astra",'
+            b'"usage":{"input_tokens":123,"output_tokens":45,"total_tokens":168}}}\n\n'
+        )
+        fields, _raw, terminal = p.finalize()
+        assert terminal is True
+        assert fields["input_tokens"] == 123 and fields["output_tokens"] == 45
+    finally:
+        await proxy_ghcp.stop()
+        await proxy_codex.stop()
+        await up_runner.cleanup()

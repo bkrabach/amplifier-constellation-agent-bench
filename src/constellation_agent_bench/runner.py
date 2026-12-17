@@ -2,10 +2,16 @@
 from __future__ import annotations
 
 import asyncio
+import base64
+import json
 import os
 import shutil
+import subprocess
 import tempfile
 import time
+import urllib.error
+import urllib.parse
+import urllib.request
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -114,12 +120,117 @@ class MatrixPlan:
 
 
 _OPTIONAL_KEY_PROVIDERS = frozenset({"openai-compatible", "chat-completions", "vllm", "local"})
+_PLAN_AUTH_PROVIDERS = frozenset({"ghcp", "chatgpt-oauth", "chatgpt-codex"})
 _DEFAULT_UPSTREAM_URLS = {
     "openai": "https://api.openai.com/v1",
     "anthropic": "https://api.anthropic.com",
     "gemini": "https://generativelanguage.googleapis.com",
     "xai": "https://api.x.ai/v1",
+    "ghcp": "https://api.githubcopilot.com",
+    "chatgpt-oauth": "https://chatgpt.com/backend-api/codex",
+    "chatgpt-codex": "https://chatgpt.com/backend-api/codex",
 }
+_DEFAULT_OPENAI_OAUTH_CLIENT_ID = "app_EMoamEEZ73f0CkXaXp7hrann"
+_DEFAULT_OPENAI_OAUTH_TOKEN_URL = "https://auth.openai.com/oauth/token"
+
+
+def _jwt_exp(token: str) -> float | None:
+    parts = token.split(".")
+    if len(parts) < 2:
+        return None
+    try:
+        pad = "=" * (-len(parts[1]) % 4)
+        claims = json.loads(base64.urlsafe_b64decode(parts[1] + pad))
+        exp = claims.get("exp")
+        return float(exp) if isinstance(exp, (int, float)) else None
+    except Exception:
+        return None
+
+
+def _refresh_chatgpt_oauth_in_memory(refresh_token: str, client_id: str) -> str:
+    """Refresh an expired ChatGPT OAuth access token strictly in memory (never mutates live auth files)."""
+    form = urllib.parse.urlencode(
+        {
+            "grant_type": "refresh_token",
+            "refresh_token": refresh_token,
+            "client_id": client_id,
+        }
+    ).encode("utf-8")
+    req = urllib.request.Request(
+        _DEFAULT_OPENAI_OAUTH_TOKEN_URL,
+        data=form,
+        headers={"Content-Type": "application/x-www-form-urlencoded"},
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            payload = json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        detail = exc.read().decode("utf-8", errors="replace")[:240]
+        raise ValueError(
+            f"ChatGPT OAuth in-memory token refresh failed (HTTP {exc.code}); live auth file left untouched: {detail}"
+        ) from exc
+    access_token = str(payload.get("access_token") or "").strip()
+    if not access_token:
+        raise ValueError("ChatGPT OAuth refresh response missing access_token")
+    return access_token
+
+
+def _resolve_chatgpt_plan_auth(spec: TargetSpec) -> tuple[str, dict[str, str], bool]:
+    """Read-only host extraction for ChatGPT Plan OAuth (flat) and Codex (nested) JSON auth files."""
+    default_path = (
+        Path.home() / ".amplifier" / "openai-chatgpt-oauth.json"
+        if spec.provider == "chatgpt-oauth"
+        else Path.home() / ".codex" / "auth.json"
+    )
+    auth_path = Path(spec.api_key_file).expanduser() if spec.api_key_file else default_path
+    if not auth_path.is_file():
+        raise ValueError(f"Target {spec.id!r} ({spec.provider}) auth file not found: {auth_path}")
+    raw = json.loads(auth_path.read_text(encoding="utf-8"))
+    src = raw.get("tokens") if isinstance(raw.get("tokens"), dict) else raw
+    access_token = str(src.get("access_token") or "").strip()
+    refresh_token = str(src.get("refresh_token") or "").strip()
+    account_id = str(src.get("account_id") or raw.get("account_id") or "").strip()
+    prov = src.get("oauth_provenance") if isinstance(src.get("oauth_provenance"), dict) else {}
+    client_id = str(prov.get("client_id") or _DEFAULT_OPENAI_OAUTH_CLIENT_ID)
+    if not access_token:
+        raise ValueError(f"Target {spec.id!r} auth file {auth_path} missing access_token")
+    exp = _jwt_exp(access_token)
+    if exp is not None and exp <= (time.time() + 60.0):
+        if not refresh_token:
+            raise ValueError(f"Target {spec.id!r} access_token expired and no refresh_token present in {auth_path}")
+        access_token = _refresh_chatgpt_oauth_in_memory(refresh_token, client_id)
+    headers: dict[str, str] = {
+        "originator": "codex_cli_rs",
+        "User-Agent": "codex_cli_rs/0.178.0",
+    }
+    if account_id:
+        headers["ChatGPT-Account-Id"] = account_id
+    return access_token, headers, True
+
+
+def _resolve_ghcp_auth(spec: TargetSpec) -> tuple[str, dict[str, str], bool]:
+    """Resolve GitHub Copilot (GHCP) host token without polluting container environments."""
+    token = ""
+    if spec.api_key_file:
+        token = Path(spec.api_key_file).expanduser().read_text(encoding="utf-8").strip()
+    elif spec.api_key_env:
+        token = os.environ.get(spec.api_key_env, "").strip()
+    if not token:
+        token = (os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN") or "").strip()
+    if not token and shutil.which("gh"):
+        res = subprocess.run(["gh", "auth", "token"], capture_output=True, text=True, timeout=10)
+        if res.returncode == 0:
+            token = res.stdout.strip()
+    if not token:
+        raise ValueError(
+            f"Target {spec.id!r} (ghcp) missing host GitHub token (api_key_file, api_key_env, GH_TOKEN, or `gh auth token`)"
+        )
+    headers = {
+        "Copilot-Integration-Id": "vscode-chat",
+        "Editor-Version": "vscode/1.99.0",
+        "User-Agent": "GitHubCopilotChat/0.26.7",
+    }
+    return token, headers, True
 
 
 def _resolve_key(spec: TargetSpec) -> str:
@@ -134,6 +245,14 @@ def _resolve_key(spec: TargetSpec) -> str:
     if spec.provider in _OPTIONAL_KEY_PROVIDERS and not spec.api_key_file and not spec.api_key_env:
         return ""
     raise ValueError(f"Target {spec.id!r} missing host upstream credential (api_key_file or api_key_env)")
+
+
+def _resolve_upstream_auth(spec: TargetSpec) -> tuple[str, dict[str, str], bool]:
+    if spec.provider == "ghcp":
+        return _resolve_ghcp_auth(spec)
+    if spec.provider in ("chatgpt-oauth", "chatgpt-codex"):
+        return _resolve_chatgpt_plan_auth(spec)
+    return _resolve_key(spec), {}, False
 
 
 def _resolve_upstream_url(spec: TargetSpec) -> str:
@@ -365,7 +484,7 @@ async def _execute_cell(
     home_dir = trial_tmp / "home"
 
     try:
-        api_key = _resolve_key(cell.target)
+        api_key, extra_headers, strip_v1 = _resolve_upstream_auth(cell.target)
         proxy = MeteringProxy(
             MeteringProxyConfig(
                 provider=cell.target.provider,
@@ -378,6 +497,8 @@ async def _execute_cell(
                 tls_dir=artifact_dir / "tls",
                 ci_events_path=(artifact_dir / "ci_events.jsonl") if matrix.emit_ci_events else None,
                 request_timeout_seconds=max(300.0, float(matrix.budget.timeout_seconds)),
+                extra_upstream_headers=extra_headers,
+                strip_v1_prefix=strip_v1,
             )
         )
         proxy_url = await proxy.start()

@@ -145,10 +145,12 @@ class AmplifierAgentDriver:
         )
 
     _CHAT_COMPLETIONS_PROVIDERS = frozenset({"xai", "openai-compatible", "chat-completions", "vllm", "local"})
+    _OPENAI_PLAN_PROVIDERS = frozenset({"ghcp", "chatgpt-oauth", "chatgpt-codex"})
 
     def _build_agent_config(self, ctx: ProvisionContext, sessions_dir_str: str) -> dict[str, Any]:
         is_chat = ctx.spec.provider in self._CHAT_COMPLETIONS_PROVIDERS
-        amp_provider = "chat-completions" if is_chat else ctx.spec.provider
+        is_plan_openai = ctx.spec.provider in self._OPENAI_PLAN_PROVIDERS
+        amp_provider = "chat-completions" if is_chat else ("openai" if is_plan_openai else ctx.spec.provider)
         agent_cfg: dict[str, Any] = {
             "provider": amp_provider,
             "model": ctx.spec.model,

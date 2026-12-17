@@ -135,6 +135,7 @@ class NativeRuntimeDriver:
         )
 
     _CHAT_COMPLETIONS_PROVIDERS = frozenset({"xai", "openai-compatible", "chat-completions", "vllm", "local"})
+    _OPENAI_PLAN_PROVIDERS = frozenset({"ghcp", "chatgpt-oauth", "chatgpt-codex"})
 
     def _endpoint_suffix(self, provider: str) -> str:
         if provider == "anthropic":
@@ -155,7 +156,8 @@ class NativeRuntimeDriver:
         tls_ca_file: str | None = None,
     ) -> dict[str, Any]:
         is_chat = ctx.spec.provider in self._CHAT_COMPLETIONS_PROVIDERS
-        runtime_kind = "chat-completions" if is_chat else ctx.spec.provider
+        is_plan_openai = ctx.spec.provider in self._OPENAI_PLAN_PROVIDERS
+        runtime_kind = "chat-completions" if is_chat else ("openai" if is_plan_openai else ctx.spec.provider)
         provider_block: dict[str, Any] = {
             "kind": runtime_kind,
             "endpoint": endpoint_url,
@@ -171,7 +173,7 @@ class NativeRuntimeDriver:
         }
         if is_chat:
             provider_block["token_limit_parameter"] = "max_tokens"
-        if ctx.spec.provider in ("openai", "anthropic"):
+        if ctx.spec.provider in ("openai", "anthropic") or is_plan_openai:
             provider_block["allow_unverified_model"] = True
 
         limits_block: dict[str, Any] = {
