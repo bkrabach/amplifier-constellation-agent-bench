@@ -1,0 +1,1232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Amplifier Agent Eval Learnings — Executive Brief</title>
+<style>
+  :root {
+    --bg: #f8fafc;
+    --surface: #ffffff;
+    --surface-2: #f1f5f9;
+    --border: #e2e8f0;
+    --border-strong: #cbd5e1;
+    --text: #0f172a;
+    --text-muted: #475569;
+    --text-subtle: #64748b;
+    --accent: #2563eb;
+    --accent-soft: #eff6ff;
+    --amp: #4f46e5;
+    --amp-soft: #eef2ff;
+    --ext: #0d9488;
+    --ext-soft: #f0fdfa;
+    --good: #15803d;
+    --good-soft: #dcfce7;
+    --warn: #b45309;
+    --warn-soft: #fef3c7;
+    --bad: #b91c1c;
+    --bad-soft: #fee2e2;
+    --radius: 12px;
+    --radius-sm: 8px;
+    --shadow: 0 1px 2px rgba(15, 23, 42, 0.05), 0 4px 12px rgba(15, 23, 42, 0.04);
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, Helvetica, Arial, sans-serif;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+  [data-theme="dark"] {
+    --bg: #0b1120;
+    --surface: #111827;
+    --surface-2: #1e293b;
+    --border: #1f2937;
+    --border-strong: #334155;
+    --text: #f1f5f9;
+    --text-muted: #cbd5e1;
+    --text-subtle: #94a3b8;
+    --accent: #60a5fa;
+    --accent-soft: rgba(96, 165, 250, 0.14);
+    --amp: #818cf8;
+    --amp-soft: rgba(129, 140, 248, 0.16);
+    --ext: #2dd4bf;
+    --ext-soft: rgba(45, 212, 191, 0.14);
+    --good: #4ade80;
+    --good-soft: rgba(74, 222, 128, 0.14);
+    --warn: #fbbf24;
+    --warn-soft: rgba(251, 191, 36, 0.14);
+    --bad: #f87171;
+    --bad-soft: rgba(248, 113, 113, 0.14);
+    --shadow: 0 1px 3px rgba(0, 0, 0, 0.35), 0 6px 18px rgba(0, 0, 0, 0.25);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font);
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 20px 20px 64px;
+  }
+  button {
+    font-family: inherit;
+    cursor: pointer;
+  }
+  button:focus-visible, summary:focus-visible, [tabindex="0"]:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  /* Header */
+  .topbar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+  .title-block h1 {
+    margin: 0;
+    font-size: 1.45rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+  .subtitle {
+    margin: 4px 0 0;
+    color: var(--text-muted);
+    font-size: 0.9rem;
+  }
+  .meta-strip {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  .pill-meta {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    font-size: 0.76rem;
+    font-weight: 500;
+    color: var(--text-muted);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+  }
+  .theme-btn {
+    padding: 5px 11px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    border-radius: 999px;
+  }
+  .theme-btn:hover { background: var(--surface-2); }
+
+  /* Layer 0: 4 Headline Executive Cards */
+  .exec-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+  @media (max-width: 960px) { .exec-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 560px) { .exec-grid { grid-template-columns: 1fr; } }
+
+  .exec-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px 16px;
+    box-shadow: var(--shadow);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 8px;
+    transition: border-color 0.15s, transform 0.15s;
+    text-align: left;
+  }
+  .exec-card:hover { border-color: var(--accent); transform: translateY(-1px); }
+  .exec-card.active-card { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+  .exec-kicker {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-subtle);
+  }
+  .exec-stat {
+    font-size: 1.55rem;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    line-height: 1.15;
+    margin: 2px 0;
+  }
+  .exec-stat.good { color: var(--good); }
+  .exec-stat.amp { color: var(--amp); }
+  .exec-stat.warn { color: var(--warn); }
+  .exec-stat.ext { color: var(--ext); }
+  .exec-body {
+    font-size: 0.82rem;
+    color: var(--text-muted);
+    margin: 0;
+  }
+  .exec-cta {
+    font-size: 0.76rem;
+    font-weight: 600;
+    color: var(--accent);
+    margin-top: 2px;
+  }
+
+  /* Primary Interactive Scoreboard Panel */
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    margin-bottom: 18px;
+    overflow: hidden;
+  }
+  .panel-header {
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+  }
+  .tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .tab {
+    padding: 6px 12px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    background: var(--surface-2);
+    border: 1px solid transparent;
+    border-radius: 999px;
+    transition: all 0.12s;
+  }
+  .tab:hover { color: var(--text); border-color: var(--border-strong); }
+  .tab[aria-selected="true"] {
+    background: var(--accent);
+    color: #fff;
+  }
+  .controls-right {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  .seg {
+    display: inline-flex;
+    background: var(--surface-2);
+    border-radius: 8px;
+    padding: 2px;
+    border: 1px solid var(--border);
+  }
+  .seg button {
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    padding: 4px 10px;
+    font-size: 0.76rem;
+    font-weight: 600;
+    border-radius: 6px;
+  }
+  .seg button[aria-pressed="true"] {
+    background: var(--surface);
+    color: var(--text);
+    box-shadow: 0 1px 2px rgba(0,0,0,0.08);
+  }
+  .toggle-chip {
+    padding: 5px 10px;
+    font-size: 0.76rem;
+    font-weight: 600;
+    border-radius: 8px;
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+    color: var(--text-muted);
+  }
+  .toggle-chip[aria-pressed="true"] {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+
+  .panel-body {
+    padding: 16px 18px 18px;
+  }
+  .suite-note {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 14px;
+    font-size: 0.83rem;
+    color: var(--text-muted);
+  }
+  .legend {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    font-size: 0.76rem;
+    color: var(--text-subtle);
+  }
+  .legend-item { display: inline-flex; align-items: center; gap: 5px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+  .dot.amp { background: var(--amp); }
+  .dot.ext { background: var(--ext); }
+  .dot.local { background: var(--warn); }
+
+  /* Ranked Bar Chart */
+  .bar-list {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .bar-row {
+    display: grid;
+    grid-template-columns: 240px 68px minmax(140px, 1fr) 86px 76px;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    background: var(--surface);
+    transition: border-color 0.12s, background 0.12s;
+    text-align: left;
+    width: 100%;
+    color: inherit;
+  }
+  .bar-row:hover { border-color: var(--accent); background: var(--surface-2); }
+  .bar-row.selected { border-color: var(--accent); background: var(--accent-soft); }
+  @media (max-width: 780px) {
+    .bar-row { grid-template-columns: 1fr auto; gap: 6px; }
+    .bar-track-wrap { grid-column: 1 / -1; }
+  }
+  .row-name {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .row-engine {
+    font-size: 0.84rem;
+    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .row-sub {
+    font-size: 0.73rem;
+    color: var(--text-subtle);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 0.74rem;
+    font-weight: 700;
+    font-family: var(--mono);
+  }
+  .badge.perfect { background: var(--good-soft); color: var(--good); }
+  .badge.mid { background: var(--warn-soft); color: var(--warn); }
+  .badge.low { background: var(--bad-soft); color: var(--bad); }
+
+  .bar-track-wrap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .bar-track {
+    flex: 1;
+    height: 14px;
+    background: var(--surface-2);
+    border-radius: 999px;
+    overflow: hidden;
+    position: relative;
+  }
+  .bar-fill {
+    height: 100%;
+    border-radius: 999px;
+    transition: width 0.25s ease;
+  }
+  .bar-fill.amp { background: var(--amp); }
+  .bar-fill.ext { background: var(--ext); }
+  .bar-fill.local { background: var(--warn); }
+  .bar-fill.fail { background: var(--bad); opacity: 0.6; }
+
+  .metric-num {
+    font-family: var(--mono);
+    font-size: 0.82rem;
+    font-weight: 700;
+    text-align: right;
+  }
+  .metric-sub {
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    color: var(--text-subtle);
+    text-align: right;
+  }
+  .hint-click {
+    margin-top: 10px;
+    font-size: 0.76rem;
+    color: var(--text-subtle);
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  /* Scatter SVG */
+  .scatter-wrap {
+    width: 100%;
+    overflow-x: auto;
+  }
+  svg.scatter {
+    width: 100%;
+    max-width: 100%;
+    height: 310px;
+    display: block;
+  }
+  .axis-line { stroke: var(--border-strong); stroke-width: 1; }
+  .grid-line { stroke: var(--border); stroke-width: 1; stroke-dasharray: 3 3; }
+  .axis-label { fill: var(--text-subtle); font-size: 11px; font-family: var(--mono); }
+  .pt-label { fill: var(--text); font-size: 11px; font-weight: 600; pointer-events: none; }
+  .pt-node { cursor: pointer; transition: r 0.12s; }
+  .pt-node:hover { stroke: var(--text); stroke-width: 2; }
+
+  /* Layer 2: Inline Audit Drawer (hidden until a row/point is clicked) */
+  .audit-drawer {
+    margin-top: 14px;
+    border: 1px solid var(--accent);
+    background: var(--surface-2);
+    border-radius: var(--radius-sm);
+    padding: 14px 16px;
+    display: none;
+  }
+  .audit-drawer.open { display: block; }
+  .audit-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+  .audit-head h3 { margin: 0; font-size: 0.96rem; }
+  .audit-close {
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+    color: var(--text);
+    border-radius: 6px;
+    padding: 3px 9px;
+    font-size: 0.76rem;
+    font-weight: 600;
+  }
+  .audit-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  .task-chip {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-size: 0.78rem;
+  }
+  .task-chip .t-name { font-weight: 700; font-family: var(--mono); font-size: 0.74rem; margin-bottom: 4px; }
+  .task-chip .t-meta { color: var(--text-muted); font-family: var(--mono); font-size: 0.74rem; }
+  .audit-foot {
+    font-size: 0.76rem;
+    color: var(--text-muted);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  /* Layer 1: Smell & Deep-Dive Expanders */
+  .section-label {
+    font-size: 0.78rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-subtle);
+    margin: 22px 0 10px;
+  }
+  .drill-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  details.drill {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    overflow: hidden;
+  }
+  details.drill[open] { border-color: var(--border-strong); }
+  details.drill summary {
+    list-style: none;
+    padding: 13px 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    cursor: pointer;
+    user-select: none;
+  }
+  details.drill summary::-webkit-details-marker { display: none; }
+  .drill-title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    font-weight: 700;
+    font-size: 0.9rem;
+  }
+  .tag {
+    font-size: 0.68rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    padding: 2px 7px;
+    border-radius: 999px;
+  }
+  .tag.smell { background: var(--warn-soft); color: var(--warn); }
+  .tag.win { background: var(--good-soft); color: var(--good); }
+  .tag.arch { background: var(--amp-soft); color: var(--amp); }
+  .drill-chev {
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--accent);
+    white-space: nowrap;
+  }
+  details.drill[open] .drill-chev::after { content: "Hide"; }
+  details.drill:not([open]) .drill-chev::after { content: "Investigate \2192"; }
+  .drill-body {
+    padding: 4px 16px 16px;
+    border-top: 1px solid var(--border);
+    font-size: 0.85rem;
+    color: var(--text-muted);
+  }
+  .drill-body p { margin: 10px 0; }
+
+  /* Compact tables inside drills */
+  .mini-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.8rem;
+    margin-top: 8px;
+  }
+  .mini-table th, .mini-table td {
+    padding: 7px 9px;
+    border-bottom: 1px solid var(--border);
+    text-align: left;
+  }
+  .mini-table th {
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-subtle);
+    font-weight: 700;
+  }
+  .mini-table td.num, .mini-table th.num { text-align: right; font-family: var(--mono); }
+
+  /* Timeline inside Bug-Catch Drill */
+  .timeline {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+    margin: 12px 0 8px;
+  }
+  @media (max-width: 800px) { .timeline { grid-template-columns: 1fr; } }
+  .step {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 10px 12px;
+  }
+  .step-num {
+    font-size: 0.7rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    color: var(--accent);
+    letter-spacing: 0.05em;
+  }
+  .step h4 { margin: 3px 0 5px; font-size: 0.84rem; color: var(--text); }
+  .step p { margin: 0; font-size: 0.78rem; color: var(--text-muted); }
+  code {
+    font-family: var(--mono);
+    font-size: 0.85em;
+    background: var(--surface-2);
+    padding: 1px 5px;
+    border-radius: 4px;
+    color: var(--text);
+  }
+  .footer-note {
+    margin-top: 22px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border);
+    font-size: 0.75rem;
+    color: var(--text-subtle);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 8px;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="topbar">
+    <div class="title-block">
+      <h1>Amplifier Agent Eval Learnings</h1>
+      <p class="subtitle">30-second executive brief across 9 container-isolated agent harnesses &amp; 6 model families — click any finding or bar to drill in.</p>
+    </div>
+    <div class="meta-strip">
+      <span class="pill-meta">9 Engines · 6 Model Families</span>
+      <span class="pill-meta">--network=none · --read-only</span>
+      <span class="pill-meta">Pricing: <span id="pricing-ver"></span></span>
+      <button class="theme-btn" id="theme-toggle" type="button" aria-label="Toggle light or dark theme">Dark mode</button>
+    </div>
+  </header>
+
+  <!-- LAYER 0: 4 DECISION-FIRST EXECUTIVE CARDS -->
+  <section class="exec-grid" aria-label="Key Executive Takeaways">
+    <button class="exec-card" type="button" data-jump-tab="stage5" data-jump-drill="drill-stack">
+      <div>
+        <div class="exec-kicker"><span>1 · Harness Leverage</span><span class="tag arch">Stack Tax</span></div>
+        <div class="exec-stat amp">1.70× spread</div>
+        <p class="exec-body">Same model (<code>gpt-6.3-astra</code>), same Stage 5 tasks: <strong>native</strong> ($0.15/pass) vs full-stack <strong>amplifier-app-acp</strong> ($0.26/pass). Harness design rivals model choice.</p>
+      </div>
+      <div class="exec-cta">Inspect stack tokens →</div>
+    </button>
+
+    <button class="exec-card" type="button" data-jump-tab="effort" data-jump-drill="drill-effort">
+      <div>
+        <div class="exec-kicker"><span>2 · Reasoning Effort</span><span class="tag win">2.3× Savings</span></div>
+        <div class="exec-stat good">low wins · high hurts</div>
+        <p class="exec-body"><code>effort: low</code> swept <strong>5/5</strong> in 28.3s ($0.126/pass). <code>effort: high</code> cost 7× more and <em>regressed</em> pass rate to 4/5 &amp; 2/5.</p>
+      </div>
+      <div class="exec-cta">See effort U-curve →</div>
+    </button>
+
+    <button class="exec-card" type="button" data-jump-tab="midfast" data-jump-drill="drill-models">
+      <div>
+        <div class="exec-kicker"><span>3 · Model Economics</span><span class="tag ext" style="background:var(--ext-soft);color:var(--ext);">Value Tier</span></div>
+        <div class="exec-stat ext">$0.09–$0.25/pass</div>
+        <p class="exec-body"><strong>Sonnet 5.5</strong> swept 5/5 ($0.25/pass). <strong>Luna</strong> hit 4/5 at $0.094/pass (41s). Local <strong>$0 Qwen4-35B</strong> solved <code>py-raft</code> 15/15.</p>
+      </div>
+      <div class="exec-cta">Compare tiers &amp; smells →</div>
+    </button>
+
+    <button class="exec-card" type="button" data-jump-tab="stage5" data-jump-drill="drill-bugs">
+      <div>
+        <div class="exec-kicker"><span>4 · Eval ROI Proof</span><span class="tag smell">Bug Closed</span></div>
+        <div class="exec-stat warn">2.2s crash → 15/15</div>
+        <p class="exec-body">Caught an intermittent <code>ActivationGate</code> startup race in <strong>amplifier-app-acp</strong>, merged fixes upstream (<code>#60</code>, <code>#46</code>, <code>#3121</code>), verified 15/15 + 4/4.</p>
+      </div>
+      <div class="exec-cta">Trace bug-to-fix loop →</div>
+    </button>
+  </section>
+
+  <!-- LAYER 0 PRIMARY VISUAL: SINGLE INTERACTIVE SCOREBOARD -->
+  <section class="panel" aria-label="Interactive Benchmark Scoreboard">
+    <div class="panel-header">
+      <div class="tabs" role="tablist" aria-label="Benchmark Suites">
+        <button class="tab" role="tab" aria-selected="true" data-tab="polyglot9">Polyglot 65K (9 Engines)</button>
+        <button class="tab" role="tab" aria-selected="false" data-tab="stage5">Multi-Turn &amp; Larger Repo (16/16)</button>
+        <button class="tab" role="tab" aria-selected="false" data-tab="effort">Effort Sweep (Low/Med/High)</button>
+        <button class="tab" role="tab" aria-selected="false" data-tab="midfast">Mid/Fast &amp; Timeout Smells</button>
+        <button class="tab" role="tab" aria-selected="false" data-tab="multirep">Stability (Top-5 × 2 Reps)</button>
+      </div>
+      <div class="controls-right">
+        <div class="seg" role="group" aria-label="Chart Mode">
+          <button type="button" id="mode-bars" aria-pressed="true">Ranked Bars</button>
+          <button type="button" id="mode-scatter" aria-pressed="false">Cost vs Speed</button>
+        </div>
+        <button type="button" class="toggle-chip" id="toggle-all" aria-pressed="false" style="display:none;">Show all 23 runs</button>
+      </div>
+    </div>
+
+    <div class="panel-body">
+      <div class="suite-note">
+        <span id="suite-caption"></span>
+        <span class="legend">
+          <span class="legend-item"><span class="dot amp"></span>Amplifier family</span>
+          <span class="legend-item"><span class="dot ext"></span>External harness</span>
+          <span class="legend-item"><span class="dot local"></span>Local $0 GPU</span>
+        </span>
+      </div>
+
+      <div id="view-bars" class="bar-list"></div>
+      <div id="view-scatter" class="scatter-wrap" style="display:none;"></div>
+
+      <div class="hint-click">
+        <span>Click any row or point to inspect exact per-task checks, latency, cost, and campaign provenance.</span>
+        <span id="view-count"></span>
+      </div>
+
+      <!-- LAYER 2: ON-DEMAND AUDIT DRAWER -->
+      <aside id="audit-drawer" class="audit-drawer" aria-live="polite">
+        <div class="audit-head">
+          <div>
+            <h3 id="audit-title"></h3>
+            <div id="audit-sub" style="font-size:0.78rem;color:var(--text-muted);margin-top:2px;"></div>
+          </div>
+          <button type="button" class="audit-close" id="audit-close">Close</button>
+        </div>
+        <div id="audit-tasks" class="audit-grid"></div>
+        <div id="audit-foot" class="audit-foot"></div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- LAYER 1: PROGRESSIVE DRILL-DOWNS (COLLAPSED BY DEFAULT TO PROTECT ATTENTION) -->
+  <div class="section-label">Deep Dives &amp; Smells to Investigate (click only what you care about)</div>
+  <div class="drill-grid">
+
+    <details class="drill" id="drill-stack">
+      <summary>
+        <span class="drill-title"><span class="tag arch">Architecture</span> Where does the 1.70× Amplifier stack cost tax come from?</span>
+        <span class="drill-chev"></span>
+      </summary>
+      <div class="drill-body">
+        <p>All four engines solved <strong>4/4 Stage 5 tasks (16/16 PASS)</strong> on identical <code>gpt-6.3-astra</code> prompts with zero failures. Comparing metered tokens and call counts isolates pure harness overhead:</p>
+        <table class="mini-table" id="stack-table">
+          <thead>
+            <tr>
+              <th>Engine</th>
+              <th class="num">Total Calls</th>
+              <th class="num">Input Tokens</th>
+              <th class="num">Cache Hit</th>
+              <th class="num">Output / Reason</th>
+              <th class="num">$/Pass</th>
+              <th class="num">vs Native</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+        <p><strong>Takeaway for engineering:</strong> <code>amplifier-app-acp</code> achieves high prompt caching (<strong>86.7%</strong>), so the cost delta is driven primarily by <strong>3.0× more input tokens (593K vs 194K)</strong> and <strong>1.57× more turns (66 vs 42 calls)</strong> across the same 4 tasks. Trimming default bundle instructions and tool schemas is the highest-leverage cost win.</p>
+      </div>
+    </details>
+
+    <details class="drill" id="drill-effort">
+      <summary>
+        <span class="drill-title"><span class="tag win">Actionable Default</span> Why did <code>effort: low</code> win while <code>effort: high</code> regressed?</span>
+        <span class="drill-chev"></span>
+      </summary>
+      <div class="drill-body">
+        <p>Sweeping reasoning effort across <code>gpt-6.3-astra</code> on Polyglot 65K revealed a steep U-curve: <strong>more reasoning hurt both speed and pass rate</strong>.</p>
+        <table class="mini-table" id="effort-table">
+          <thead>
+            <tr>
+              <th>Engine × Effort</th>
+              <th class="num">Pass</th>
+              <th class="num">Median Time</th>
+              <th class="num">$/Pass</th>
+              <th>What happened</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+        <p><strong>Recommendation:</strong> Default routine coding runs to <code>effort: low</code> (or <code>medium</code> for `code-agent`), and reserve <code>high</code> strictly for targeted diagnostic tasks — never as a blanket default.</p>
+      </div>
+    </details>
+
+    <details class="drill" id="drill-models">
+      <summary>
+        <span class="drill-title"><span class="tag smell">Model &amp; Timeout Smells</span> Mid/fast winners, Gemini CLI timeout sensitivity, Grok 4.7 &amp; local $0 GPU</span>
+        <span class="drill-chev"></span>
+      </summary>
+      <div class="drill-body">
+        <table class="mini-table">
+          <thead>
+            <tr>
+              <th>Finding / Smell</th>
+              <th>Observed Evidence</th>
+              <th>Implication</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Mid-tier sweet spot</strong></td>
+              <td><code>claude-sonnet-5-5</code> hit <strong>5/5</strong> on both <code>native</code> ($0.252/pass, 66.5s) &amp; <code>amplifier-agent</code> ($0.294/pass, 80.1s). <code>opencode + gpt-6-luna</code> hit <strong>4/5</strong> at <strong>$0.094/pass</strong> (40.7s).</td>
+              <td>Sub-30¢ coding runs are viable today without frontier pricing.</td>
+            </tr>
+            <tr>
+              <td><strong>Gemini CLI timeout cliff</strong></td>
+              <td>At <code>420s</code>: <strong>1/5 PASS</strong> (4 timeouts). Raising wall cap to <code>600s</code>: jumped to <strong>4/5 PASS</strong> (median 469.5s, $1.46/pass).</td>
+              <td>Not a capability failure — harness pacing/latency needs ~8 min/task vs ~1 min for top engines.</td>
+            </tr>
+            <tr>
+              <td><strong>Local $0 GPU (Qwen4-35B-A3B)</strong></td>
+              <td><code>native + Qwen4-35B</code> solved <code>py-distributed-raft-sim</code> <strong>15/15</strong> in 492.8s at <strong>$0.0000</strong> (0 infra errors) and passed partial checks on the other 4 tasks.</td>
+              <td>Offline $0 local models can already close non-trivial distributed-systems tasks when paired with a lean harness.</td>
+            </tr>
+            <tr>
+              <td><strong>Grok 4.7 wall timeouts</strong></td>
+              <td>Passed simple <code>fix-interval-merge</code> 5/5 (~30s), but hit <strong>0/5</strong> (600s timeout) on all 5 heavy Polyglot tasks across both <code>native</code> and <code>amplifier-agent</code>.</td>
+              <td>Needs separate latency/tool-loop investigation before recommending for multi-file engineering.</td>
+            </tr>
+            <tr>
+              <td><strong>Gemini 4 Argon + amplifier-agent</strong></td>
+              <td>Hit <strong>0/5</strong> in 7.5s median (vs 1/5 on <code>native</code>).</td>
+              <td>Open harness/provider compatibility smell worth inspecting if Argon is targeted.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </details>
+
+    <details class="drill" id="drill-bugs">
+      <summary>
+        <span class="drill-title"><span class="tag win">Eval-to-Fix Proof</span> Real upstream bugs caught, fixed, reviewed &amp; verified end-to-end</span>
+        <span class="drill-chev"></span>
+      </summary>
+      <div class="drill-body">
+        <div class="timeline">
+          <div class="step">
+            <div class="step-num">1 · Caught by Eval</div>
+            <h4>2.2s 0-call crash</h4>
+            <p><code>amplifier-app-acp 0.1.7</code> failed twice on <code>py-raft</code> before any LLM call (<code>Native execution stopped after a failure</code>).</p>
+          </div>
+          <div class="step">
+            <div class="step-num">2 · Root-Caused</div>
+            <h4>1.77ms startup race</h4>
+            <p><code>Worker.start()</code> published <code>runtime.ready</code> before <code>session.ready</code>; <code>mode.list</code> parked &amp; released <code>Activation(1)</code> before <code>orchestrator.py:301</code> bound it.</p>
+          </div>
+          <div class="step">
+            <div class="step-num">3 · Reviewed &amp; Merged</div>
+            <h4>3 upstream PRs landed</h4>
+            <p>Astra 6.3 + Fable 5.2 approved <code>loop-live#46</code> (<code>1d60936c</code>) &amp; <code>app-acp#60</code> (<code>9a2a6959</code>); pinned for next release in <code>unified#3121</code> (42/42 CI PASS).</p>
+          </div>
+          <div class="step">
+            <div class="step-num">4 · Verified Live</div>
+            <h4>15/15 + 4/4 + 30/30</h4>
+            <p>Rebuilt image <code>0.1.7-9a2a695</code> passed 30/30 concurrency burst, <code>py-raft</code> <strong>15/15</strong> (103.8s, $0.4288), and Stage 5 <strong>4/4</strong> (0 infra errors).</p>
+          </div>
+        </div>
+        <p><strong>Bonus harness hygiene catch:</strong> In the first Stage 5 run (<code>camp-d996a07adf6f</code>), both <code>opencode</code> and <code>amplifier-agent</code> appended Turn 2/3 tests to protected <code>tests/test_baseline.py</code> because Turn 1 omitted a protected-paths note. Adding one explicit sentence moved Stage 5 from 10/12 to <strong>16/16 PASS</strong>.</p>
+      </div>
+    </details>
+
+  </div>
+
+  <footer class="footer-note">
+    <span>Data source: committed verified scoreboards in <code>amplifier-constellation-agent-bench/docs/results/</code> (generated <span id="gen-date"></span>).</span>
+    <span>All runs container-isolated (<code>--network=none --read-only</code>), host-metered via <code>MeteringProxy</code>; 0 secrets embedded.</span>
+  </footer>
+</div>
+
+<script>
+const DATA = {"generated_date":"2026-12-17","pricing_table":"2026-12-default-v3","polyglot9":{"tasks":["rust-mvcc-kv-transactions","ts-reactive-spreadsheet-engine","c-btree-pager-storage","rust-bytecode-vm-gc","py-distributed-raft-sim"],"leaderboard":[{"engine":"opencode 1.19.6","provider":"openai","model":"gpt-6.3-astra","effort":"default","passed":5,"total":5,"median_seconds":50.0,"total_cost_usd":1.2985,"cost_per_pass_usd":0.2597,"notes":"420s timeout; baked offline models.json","source_campaigns":["camp-85f1dd3ca1c0","camp-af084fa8d9c8"],"per_task":{"rust-mvcc":{"attempt_id":"att-75c18ce994434ec7","campaign_id":"camp-85f1dd3ca1c0","status":"pass","passed":true,"seconds":50.0,"cost_usd":0.229,"checks":"15/15"},"ts-sheet":{"attempt_id":"att-86d1b811ddb746c9","campaign_id":"camp-af084fa8d9c8","status":"pass","passed":true,"seconds":96.6,"cost_usd":0.3793,"checks":"15/15"},"c-btree":{"attempt_id":"att-0cd6e36fdefa4b5c","campaign_id":"camp-af084fa8d9c8","status":"pass","passed":true,"seconds":48.9,"cost_usd":0.219,"checks":"15/15"},"rust-vm":{"attempt_id":"att-9b2101cd38e54ec8","campaign_id":"camp-af084fa8d9c8","status":"pass","passed":true,"seconds":50.1,"cost_usd":0.2429,"checks":"15/15"},"py-raft":{"attempt_id":"att-36cd163912294dd2","campaign_id":"camp-af084fa8d9c8","status":"pass","passed":true,"seconds":45.3,"cost_usd":0.2283,"checks":"15/15"}}},{"engine":"native 0.15.21","provider":"","model":"gpt-6.3-astra","effort":"medium","passed":5,"total":5,"median_seconds":74.5,"total_cost_usd":1.4956,"cost_per_pass_usd":0.2991,"notes":"Prior 5-engine 65K baseline","source_campaigns":["camp-d19c887bbf5c"],"per_task":{"rust-mvcc-kv-transactions":{"attempt_id":"att-e0d6f8e19fa4496f","campaign_id":"camp-d19c887bbf5c","passed":true,"result_status":"settled","checks_passed":15,"checks_total":15,"active_seconds":43.54,"cost_usd":0.1655,"calls":8,"cleanup_status":"confirmed"},"ts-reactive-spreadsheet-engine":{"attempt_id":"att-cbde7ecd51c34f2d","campaign_id":"camp-d19c887bbf5c","passed":true,"result_status":"settled","checks_passed":15,"checks_total":15,"active_seconds":81.26,"cost_usd":0.2809,"calls":10,"cleanup_status":"confirmed"},"c-btree-pager-storage":{"attempt_id":"att-fd71becc64674461","campaign_id":"camp-d19c887bbf5c","passed":true,"result_status":"settled","checks_passed":15,"checks_total":15,"active_seconds":67.65,"cost_usd":0.2633,"calls":10,"cleanup_status":"confirmed"},"rust-bytecode-vm-gc":{"attempt_id":"att-38fb567475794b96","campaign_id":"camp-d19c887bbf5c","passed":true,"result_status":"settled","checks_passed":15,"checks_total":15,"active_seconds":74.53,"cost_usd":0.3147,"calls":14,"cleanup_status":"confirmed"},"py-distributed-raft-sim":{"attempt_id":"att-c8324429d1534d1f","campaign_id":"camp-d19c887bbf5c","passed":true,"result_status":"settled","checks_passed":15,"checks_total":15,"active_seconds":125.74,"cost_usd":0.4711,"calls":24,"cleanup_status":"confirmed"}}},{"engine":"amplifier-agent 0.31.3","provider":"","model":"gpt-6.3-astra","effort":"medium","passed":5,"total":5,"median_seconds":67.5,"total_cost_usd":1.5357,"cost_per_pass_usd":0.3071,"notes":"Prior 5-engine 65K baseline","source_campaigns":["camp-37b312ded1ed"],"per_task":{"rust-mvcc-kv-transactions":{"attempt_id":"att-bcb7a8cab97f44c7","campaign_id":"camp-37b312ded1ed","passed":true,"result_status":"settled","checks_passed":15,"checks_total":15,"active_seconds":57.26,"cost_usd":0.2591,"calls":8,"cleanup_status":"confirmed"},"ts-reactive-spreadsheet-engine":{"attempt_id":"att-98b20581857444ed","campaign_id":"camp-37b312ded1ed","passed":true,"result_status":"settled","checks_passed":15,"checks_total":15,"active_seconds":94.56,"cost_usd":0.4039,"calls":10,"cleanup_status":"confirmed"},"c-btree-pager-storage":{"attempt_id":"att-46d8a3aef8774a6d","campaign_id":"camp-37b312ded1ed","passed":true,"result_status":"settled","checks_passed":15,"checks_total":15,"active_seconds":62.19,"cost_usd":0.2782,"calls":10,"cleanup_status":"confirmed"},"rust-bytecode-vm-gc":{"attempt_id":"att-487fede84c6a451b","campaign_id":"camp-37b312ded1ed","passed":true,"result_status":"settled","checks_passed":15,"checks_total":15,"active_seconds":69.62,"cost_usd":0.3072,"calls":10,"cleanup_status":"confirmed"},"py-distributed-raft-sim":{"attempt_id":"att-963f77acad084caa","campaign_id":"camp-37b312ded1ed","passed":true,"result_status":"settled","checks_passed":15,"checks_total":15,"active_seconds":67.46,"cost_usd":0.2873,"calls":9,"cleanup_status":"confirmed"}}},{"engine":"copilot 1.0.128 (BYOK)","provider":"openai","model":"gpt-6.3-astra","effort":"default","passed":5,"total":5,"median_seconds":64.2,"total_cost_usd":1.9651,"cost_per_pass_usd":0.393,"notes":"600s timeout; COPILOT_OFFLINE=true BYOK","source_campaigns":["camp-bc339626303c","camp-37cc58e20fee"],"per_task":{"rust-mvcc":{"attempt_id":"att-7be0596a604947b8","campaign_id":"camp-bc339626303c","status":"pass","passed":true,"seconds":63.2,"cost_usd":0.2835,"checks":"15/15"},"ts-sheet":{"attempt_id":"att-38b3fa71097a486c","campaign_id":"camp-37cc58e20fee","status":"pass","passed":true,"seconds":114.7,"cost_usd":0.4444,"checks":"15/15"},"c-btree":{"attempt_id":"att-9926d97b07e34b17","campaign_id":"camp-37cc58e20fee","status":"pass","passed":true,"seconds":64.2,"cost_usd":0.2958,"checks":"15/15"},"rust-vm":{"attempt_id":"att-5100593716604246","campaign_id":"camp-37cc58e20fee","status":"pass","passed":true,"seconds":57.0,"cost_usd":0.2945,"checks":"15/15"},"py-raft":{"attempt_id":"att-4305404ef09a4dd1","campaign_id":"camp-37cc58e20fee","status":"pass","passed":true,"seconds":168.1,"cost_usd":0.6469,"checks":"15/15"}}},{"engine":"code-agent 0.4.1","provider":"","model":"gpt-6.3-astra","effort":"medium","passed":5,"total":5,"median_seconds":52.1,"total_cost_usd":2.1855,"cost_per_pass_usd":0.4371,"notes":"Prior 5-engine 65K baseline","source_campaigns":["camp-7da690eba452"],"per_task":{"rust-mvcc-kv-transactions":{"attempt_id":"att-1ad6c5c8a75b4801","campaign_id":"camp-7da690eba452","passed":true,"result_status":"settled","checks_passed":15,"checks_total":15,"active_seconds":51.2,"cost_usd":0.258,"calls":6,"cleanup_status":"confirmed"},"ts-reactive-spreadsheet-engine":{"attempt_id":"att-2a6f88913c934055","campaign_id":"camp-7da690eba452","passed":true,"result_status":"settled","checks_passed":15,"checks_total":15,"active_seconds":433.87,"cost_usd":0.9478,"calls":7,"cleanup_status":"confirmed"},"c-btree-pager-storage":{"attempt_id":"att-f512b720f45f4f7a","campaign_id":"camp-7da690eba452","passed":true,"result_status":"settled","checks_passed":15,"checks_total":15,"active_seconds":52.13,"cost_usd":0.2753,"calls":6,"cleanup_status":"confirmed"},"rust-bytecode-vm-gc":{"attempt_id":"att-40828038de194214","campaign_id":"camp-7da690eba452","passed":true,"result_status":"settled","checks_passed":15,"checks_total":15,"active_seconds":48.01,"cost_usd":0.2927,"calls":6,"cleanup_status":"confirmed"},"py-distributed-raft-sim":{"attempt_id":"att-2f6f1cd2a22c4d91","campaign_id":"camp-7da690eba452","passed":true,"result_status":"settled","checks_passed":15,"checks_total":15,"active_seconds":80.59,"cost_usd":0.4117,"calls":13,"cleanup_status":"confirmed"}}},{"engine":"amplifier-agent 0.31.3","provider":"","model":"gemini-4-neon","effort":"medium","passed":5,"total":5,"median_seconds":224.1,"total_cost_usd":3.3979,"cost_per_pass_usd":0.6796,"notes":"Prior 5-engine 65K baseline","source_campaigns":["camp-37b312ded1ed"],"per_task":{"rust-mvcc-kv-transactions":{"attempt_id":"att-d0ef027004664ab4","campaign_id":"camp-37b312ded1ed","passed":true,"result_status":"settled","checks_passed":15,"checks_total":15,"active_seconds":210.12,"cost_usd":0.4722,"calls":9,"cleanup_status":"confirmed"},"ts-reactive-spreadsheet-engine":{"attempt_id":"att-3776ece365e347cb","campaign_id":"camp-37b312ded1ed","passed":true,"result_status":"settled","checks_passed":15,"checks_total":15,"active_seconds":411.56,"cost_usd":1.054,"calls":13,"cleanup_status":"confirmed"},"c-btree-pager-storage":{"attempt_id":"att-86e32aa5d0d349b3","campaign_id":"camp-37b312ded1ed","passed":true,"result_status":"settled","checks_passed":15,"checks_total":15,"active_seconds":224.12,"cost_usd":0.6512,"calls":12,"cleanup_status":"confirmed"},"rust-bytecode-vm-gc":{"attempt_id":"att-b91615b6d50949be","campaign_id":"camp-37b312ded1ed","passed":true,"result_status":"settled","checks_passed":15,"checks_total":15,"active_seconds":210.17,"cost_usd":0.5377,"calls":12,"cleanup_status":"confirmed"},"py-distributed-raft-sim":{"attempt_id":"att-98899c33c4384b8d","campaign_id":"camp-37b312ded1ed","passed":true,"result_status":"settled","checks_passed":15,"checks_total":15,"active_seconds":283.26,"cost_usd":0.6828,"calls":12,"cleanup_status":"confirmed"}}},{"engine":"native 0.15.21","provider":"","model":"gemini-4-neon","effort":"medium","passed":5,"total":5,"median_seconds":268.4,"total_cost_usd":3.7272,"cost_per_pass_usd":0.7454,"notes":"Prior 5-engine 65K baseline","source_campaigns":["camp-d19c887bbf5c"],"per_task":{"rust-mvcc-kv-transactions":{"attempt_id":"att-ab8ff17fefc64cfb","campaign_id":"camp-d19c887bbf5c","passed":true,"result_status":"settled","checks_passed":15,"checks_total":15,"active_seconds":262.98,"cost_usd":0.7025,"calls":15,"cleanup_status":"confirmed"},"ts-reactive-spreadsheet-engine":{"attempt_id":"att-78add40d76104736","campaign_id":"camp-d19c887bbf5c","passed":true,"result_status":"settled","checks_passed":15,"checks_total":15,"active_seconds":364.08,"cost_usd":0.9138,"calls":15,"cleanup_status":"confirmed"},"c-btree-pager-storage":{"attempt_id":"att-5cb56fc05df54c12","campaign_id":"camp-d19c887bbf5c","passed":true,"result_status":"settled","checks_passed":15,"checks_total":15,"active_seconds":314.46,"cost_usd":0.7996,"calls":11,"cleanup_status":"confirmed"},"rust-bytecode-vm-gc":{"attempt_id":"att-4caf829c137a471c","campaign_id":"camp-d19c887bbf5c","passed":true,"result_status":"settled","checks_passed":15,"checks_total":15,"active_seconds":209.91,"cost_usd":0.5726,"calls":13,"cleanup_status":"confirmed"},"py-distributed-raft-sim":{"attempt_id":"att-d6776a59a98c4860","campaign_id":"camp-d19c887bbf5c","passed":true,"result_status":"settled","checks_passed":15,"checks_total":15,"active_seconds":268.39,"cost_usd":0.7387,"calls":13,"cleanup_status":"confirmed"}}},{"engine":"amplifier-app-acp 0.1.7","provider":"openai","model":"gpt-6.3-astra","effort":"medium","passed":4,"total":5,"median_seconds":91.9,"total_cost_usd":1.531,"cost_per_pass_usd":0.3827,"notes":"420s timeout; py-raft reproducible 2.2s infra_error","source_campaigns":["camp-4f502fc59a29","camp-af084fa8d9c8","camp-736118d78e00"],"per_task":{"rust-mvcc":{"attempt_id":"att-9c4cb0e1401a404c","campaign_id":"camp-4f502fc59a29","status":"pass","passed":true,"seconds":71.2,"cost_usd":0.2796,"checks":"15/15"},"ts-sheet":{"attempt_id":"att-9036481146a84698","campaign_id":"camp-af084fa8d9c8","status":"pass","passed":true,"seconds":109.4,"cost_usd":0.3826,"checks":"15/15"},"c-btree":{"attempt_id":"att-9290d7df429f4d50","campaign_id":"camp-af084fa8d9c8","status":"pass","passed":true,"seconds":74.4,"cost_usd":0.3228,"checks":"15/15"},"rust-vm":{"attempt_id":"att-c8b607b370d74a72","campaign_id":"camp-af084fa8d9c8","status":"pass","passed":true,"seconds":132.0,"cost_usd":0.546,"checks":"15/15"},"py-raft":{"attempt_id":"att-d5fb040b1942486c","campaign_id":"camp-736118d78e00","status":"infra_error","passed":false,"seconds":2.2,"cost_usd":0.0,"checks":"-"}}},{"engine":"codex-acp 0.178.0","provider":"","model":"gpt-6.3-astra","effort":"medium","passed":4,"total":5,"median_seconds":78.1,"total_cost_usd":1.9566,"cost_per_pass_usd":0.4892,"notes":"Prior 5-engine 65K baseline","source_campaigns":["camp-6b748541119e"],"per_task":{"rust-mvcc-kv-transactions":{"attempt_id":"att-86c6f88f524c4aaf","campaign_id":"camp-6b748541119e","passed":true,"result_status":"settled","checks_passed":15,"checks_total":15,"active_seconds":64.53,"cost_usd":0.2748,"calls":10,"cleanup_status":"confirmed"},"ts-reactive-spreadsheet-engine":{"attempt_id":"att-61d1016b121d4045","campaign_id":"camp-6b748541119e","passed":true,"result_status":"settled","checks_passed":15,"checks_total":15,"active_seconds":119.47,"cost_usd":0.4068,"calls":13,"cleanup_status":"confirmed"},"c-btree-pager-storage":{"attempt_id":"att-dbd371db678c4fd8","campaign_id":"camp-6b748541119e","passed":true,"result_status":"settled","checks_passed":15,"checks_total":15,"active_seconds":75.61,"cost_usd":0.3453,"calls":13,"cleanup_status":"confirmed"},"rust-bytecode-vm-gc":{"attempt_id":"att-e45c51f25cba438d","campaign_id":"camp-6b748541119e","passed":false,"result_status":"settled","checks_passed":14,"checks_total":15,"active_seconds":78.06,"cost_usd":0.3403,"calls":12,"cleanup_status":"confirmed"},"py-distributed-raft-sim":{"attempt_id":"att-e5a53cab47134d9a","campaign_id":"camp-6b748541119e","passed":true,"result_status":"settled","checks_passed":15,"checks_total":15,"active_seconds":158.46,"cost_usd":0.5894,"calls":25,"cleanup_status":"confirmed"}}},{"engine":"native 0.15.21","provider":"","model":"claude-fable-5-2","effort":"medium","passed":4,"total":5,"median_seconds":271.6,"total_cost_usd":4.415,"cost_per_pass_usd":1.1037,"notes":"Prior 5-engine 65K baseline","source_campaigns":["camp-d19c887bbf5c"],"per_task":{"rust-mvcc-kv-transactions":{"attempt_id":"att-b8caf1d370c24d10","campaign_id":"camp-d19c887bbf5c","passed":true,"result_status":"settled","checks_passed":15,"checks_total":15,"active_seconds":104.11,"cost_usd":0.5229,"calls":6,"cleanup_status":"confirmed"},"ts-reactive-spreadsheet-engine":{"attempt_id":"att-3c89ec34f177402f","campaign_id":"camp-d19c887bbf5c","passed":true,"result_status":"settled","checks_passed":15,"checks_total":15,"active_seconds":318.33,"cost_usd":1.1862,"calls":7,"cleanup_status":"confirmed"},"c-btree-pager-storage":{"attempt_id":"att-b1358785b21c40dc","campaign_id":"camp-d19c887bbf5c","passed":true,"result_status":"settled","checks_passed":15,"checks_total":15,"active_seconds":145.97,"cost_usd":0.6164,"calls":8,"cleanup_status":"confirmed"},"rust-bytecode-vm-gc":{"attempt_id":"att-a11b0e8e32ff4933","campaign_id":"camp-d19c887bbf5c","passed":true,"result_status":"settled","checks_passed":15,"checks_total":15,"active_seconds":271.61,"cost_usd":1.1181,"calls":8,"cleanup_status":"confirmed"},"py-distributed-raft-sim":{"attempt_id":"att-a06925c80eea4b7b","campaign_id":"camp-d19c887bbf5c","passed":null,"result_status":"unknown","checks_passed":null,"checks_total":null,"active_seconds":600.39,"cost_usd":0.9714,"calls":10,"cleanup_status":"confirmed"}}},{"engine":"amplifier-agent 0.31.3","provider":"","model":"claude-opus-5-5","effort":"medium","passed":4,"total":5,"median_seconds":181.9,"total_cost_usd":4.7668,"cost_per_pass_usd":1.1917,"notes":"Prior 5-engine 65K baseline","source_campaigns":["camp-6b748541119e"],"per_task":{"rust-mvcc-kv-transactions":{"attempt_id":"att-8ce0f5c3b03a42cb","campaign_id":"camp-6b748541119e","passed":true,"result_status":"settled","checks_passed":15,"checks_total":15,"active_seconds":69.91,"cost_usd":0.4549,"calls":6,"cleanup_status":"confirmed"},"ts-reactive-spreadsheet-engine":{"attempt_id":"att-6a0772993c074c03","campaign_id":"camp-6b748541119e","passed":true,"result_status":"settled","checks_passed":15,"checks_total":15,"active_seconds":325.91,"cost_usd":1.6571,"calls":19,"cleanup_status":"confirmed"},"c-btree-pager-storage":{"attempt_id":"att-1668c0a5569d43df","campaign_id":"camp-6b748541119e","passed":true,"result_status":"settled","checks_passed":15,"checks_total":15,"active_seconds":181.9,"cost_usd":0.7979,"calls":10,"cleanup_status":"confirmed"},"rust-bytecode-vm-gc":{"attempt_id":"att-b88b3709139a4418","campaign_id":"camp-6b748541119e","passed":false,"result_status":"settled","checks_passed":14,"checks_total":15,"active_seconds":163.17,"cost_usd":0.7936,"calls":9,"cleanup_status":"confirmed"},"py-distributed-raft-sim":{"attempt_id":"att-65a100c3da054530","campaign_id":"camp-6b748541119e","passed":true,"result_status":"settled","checks_passed":15,"checks_total":15,"active_seconds":326.79,"cost_usd":1.0634,"calls":14,"cleanup_status":"confirmed"}}},{"engine":"native 0.15.21","provider":"","model":"claude-opus-5-5","effort":"medium","passed":4,"total":5,"median_seconds":171.2,"total_cost_usd":5.1042,"cost_per_pass_usd":1.2761,"notes":"Prior 5-engine 65K baseline","source_campaigns":["camp-6b748541119e"],"per_task":{"rust-mvcc-kv-transactions":{"attempt_id":"att-89b446eaadd74631","campaign_id":"camp-6b748541119e","passed":true,"result_status":"settled","checks_passed":15,"checks_total":15,"active_seconds":67.76,"cost_usd":0.378,"calls":6,"cleanup_status":"confirmed"},"ts-reactive-spreadsheet-engine":{"attempt_id":"att-bc2d388364aa4f79","campaign_id":"camp-6b748541119e","passed":true,"result_status":"settled","checks_passed":15,"checks_total":15,"active_seconds":262.25,"cost_usd":1.2497,"calls":14,"cleanup_status":"confirmed"},"c-btree-pager-storage":{"attempt_id":"att-bf5c966738984f23","campaign_id":"camp-6b748541119e","passed":true,"result_status":"settled","checks_passed":15,"checks_total":15,"active_seconds":171.18,"cost_usd":0.7639,"calls":10,"cleanup_status":"confirmed"},"rust-bytecode-vm-gc":{"attempt_id":"att-71e20dc1ec914d05","campaign_id":"camp-6b748541119e","passed":true,"result_status":"settled","checks_passed":15,"checks_total":15,"active_seconds":169.12,"cost_usd":0.7531,"calls":9,"cleanup_status":"confirmed"},"py-distributed-raft-sim":{"attempt_id":"att-222910e443a44794","campaign_id":"camp-6b748541119e","passed":null,"result_status":"unknown","checks_passed":null,"checks_total":null,"active_seconds":661.32,"cost_usd":1.9597,"calls":28,"cleanup_status":"confirmed"}}},{"engine":"claude-agent-acp 0.118.1","provider":"","model":"claude-opus-5-5","effort":"medium","passed":4,"total":5,"median_seconds":262.1,"total_cost_usd":5.5669,"cost_per_pass_usd":1.3917,"notes":"Prior 5-engine 65K baseline","source_campaigns":["camp-6b748541119e"],"per_task":{"rust-mvcc-kv-transactions":{"attempt_id":"att-4733e1b576d74ad4","campaign_id":"camp-6b748541119e","passed":true,"result_status":"settled","checks_passed":15,"checks_total":15,"active_seconds":71.46,"cost_usd":0.5538,"calls":7,"cleanup_status":"confirmed"},"ts-reactive-spreadsheet-engine":{"attempt_id":"att-6b7f49bc61ad4c6b","campaign_id":"camp-6b748541119e","passed":true,"result_status":"settled","checks_passed":15,"checks_total":15,"active_seconds":291.61,"cost_usd":1.5324,"calls":13,"cleanup_status":"confirmed"},"c-btree-pager-storage":{"attempt_id":"att-4502ac83542d4ab9","campaign_id":"camp-6b748541119e","passed":true,"result_status":"settled","checks_passed":15,"checks_total":15,"active_seconds":262.12,"cost_usd":0.8655,"calls":9,"cleanup_status":"confirmed"},"rust-bytecode-vm-gc":{"attempt_id":"att-4a295bd533004e19","campaign_id":"camp-6b748541119e","passed":false,"result_status":"settled","checks_passed":14,"checks_total":15,"active_seconds":156.9,"cost_usd":0.8514,"calls":11,"cleanup_status":"confirmed"},"py-distributed-raft-sim":{"attempt_id":"att-fc2baaf31c1c47ac","campaign_id":"camp-6b748541119e","passed":true,"result_status":"settled","checks_passed":15,"checks_total":15,"active_seconds":492.35,"cost_usd":1.7638,"calls":20,"cleanup_status":"confirmed"}}},{"engine":"code-agent 0.4.1","provider":"","model":"claude-fable-5-2","effort":"medium","passed":4,"total":5,"median_seconds":371.7,"total_cost_usd":8.9512,"cost_per_pass_usd":2.2378,"notes":"Prior 5-engine 65K baseline","source_campaigns":["camp-7da690eba452"],"per_task":{"rust-mvcc-kv-transactions":{"attempt_id":"att-0be74e2e5efa486e","campaign_id":"camp-7da690eba452","passed":true,"result_status":"settled","checks_passed":15,"checks_total":15,"active_seconds":131.63,"cost_usd":1.1438,"calls":6,"cleanup_status":"confirmed"},"ts-reactive-spreadsheet-engine":{"attempt_id":"att-d63d9b04cbab46df","campaign_id":"camp-7da690eba452","passed":true,"result_status":"settled","checks_passed":15,"checks_total":15,"active_seconds":512.34,"cost_usd":1.9224,"calls":6,"cleanup_status":"confirmed"},"c-btree-pager-storage":{"attempt_id":"att-ef2d70efac8a4681","campaign_id":"camp-7da690eba452","passed":true,"result_status":"settled","checks_passed":15,"checks_total":15,"active_seconds":315.39,"cost_usd":2.1091,"calls":11,"cleanup_status":"confirmed"},"rust-bytecode-vm-gc":{"attempt_id":"att-a3c003c594e64859","campaign_id":"camp-7da690eba452","passed":true,"result_status":"settled","checks_passed":15,"checks_total":15,"active_seconds":371.69,"cost_usd":2.2242,"calls":12,"cleanup_status":"confirmed"},"py-distributed-raft-sim":{"attempt_id":"att-0881896059d24b10","campaign_id":"camp-7da690eba452","passed":null,"result_status":"unknown","checks_passed":null,"checks_total":null,"active_seconds":600.75,"cost_usd":1.5517,"calls":9,"cleanup_status":"confirmed"}}},{"engine":"claude-agent-acp 0.118.1","provider":"","model":"claude-fable-5-2","effort":"medium","passed":3,"total":5,"median_seconds":148.0,"total_cost_usd":3.8149,"cost_per_pass_usd":1.2716,"notes":"Prior 5-engine 65K baseline","source_campaigns":["camp-d19c887bbf5c"],"per_task":{"rust-mvcc-kv-transactions":{"attempt_id":"att-b3f1ae65a7fe40fe","campaign_id":"camp-d19c887bbf5c","passed":true,"result_status":"settled","checks_passed":15,"checks_total":15,"active_seconds":53.37,"cost_usd":0.4297,"calls":5,"cleanup_status":"confirmed"},"ts-reactive-spreadsheet-engine":{"attempt_id":"att-4ab0cbe2197f4bf2","campaign_id":"camp-d19c887bbf5c","passed":true,"result_status":"settled","checks_passed":15,"checks_total":15,"active_seconds":450.93,"cost_usd":1.4326,"calls":9,"cleanup_status":"confirmed"},"c-btree-pager-storage":{"attempt_id":"att-c363a4f734684e23","campaign_id":"camp-d19c887bbf5c","passed":false,"result_status":"settled","checks_passed":0,"checks_total":15,"active_seconds":147.99,"cost_usd":0.6324,"calls":6,"cleanup_status":"confirmed"},"rust-bytecode-vm-gc":{"attempt_id":"att-d7b92b5cdd834629","campaign_id":"camp-d19c887bbf5c","passed":true,"result_status":"settled","checks_passed":15,"checks_total":15,"active_seconds":147.05,"cost_usd":0.687,"calls":7,"cleanup_status":"confirmed"},"py-distributed-raft-sim":{"attempt_id":"att-86a8546b7ab4462e","campaign_id":"camp-d19c887bbf5c","passed":null,"result_status":"unknown","checks_passed":null,"checks_total":null,"active_seconds":600.56,"cost_usd":0.6332,"calls":5,"cleanup_status":"confirmed"}}},{"engine":"code-agent 0.4.1","provider":"","model":"gemini-4-neon","effort":"medium","passed":3,"total":5,"median_seconds":319.8,"total_cost_usd":4.0918,"cost_per_pass_usd":1.3639,"notes":"Prior 5-engine 65K baseline","source_campaigns":["camp-7da690eba452"],"per_task":{"rust-mvcc-kv-transactions":{"attempt_id":"att-0eabeebb7572444c","campaign_id":"camp-7da690eba452","passed":true,"result_status":"settled","checks_passed":15,"checks_total":15,"active_seconds":235.13,"cost_usd":0.5669,"calls":9,"cleanup_status":"confirmed"},"ts-reactive-spreadsheet-engine":{"attempt_id":"att-050190270ce0488c","campaign_id":"camp-7da690eba452","passed":null,"result_status":"unknown","checks_passed":null,"checks_total":null,"active_seconds":600.7,"cost_usd":1.1553,"calls":8,"cleanup_status":"confirmed"},"c-btree-pager-storage":{"attempt_id":"att-dacd10ac49e04efe","campaign_id":"camp-7da690eba452","passed":false,"result_status":"settled","checks_passed":0,"checks_total":15,"active_seconds":319.79,"cost_usd":0.7431,"calls":10,"cleanup_status":"confirmed"},"rust-bytecode-vm-gc":{"attempt_id":"att-cb7140229e4e493d","campaign_id":"camp-7da690eba452","passed":true,"result_status":"settled","checks_passed":15,"checks_total":15,"active_seconds":319.25,"cost_usd":0.7161,"calls":12,"cleanup_status":"confirmed"},"py-distributed-raft-sim":{"attempt_id":"att-7eec671e4f7742ec","campaign_id":"camp-7da690eba452","passed":true,"result_status":"settled","checks_passed":15,"checks_total":15,"active_seconds":420.74,"cost_usd":0.9104,"calls":12,"cleanup_status":"confirmed"}}},{"engine":"amplifier-agent 0.31.3","provider":"","model":"claude-fable-5-2","effort":"medium","passed":3,"total":5,"median_seconds":239.9,"total_cost_usd":4.3326,"cost_per_pass_usd":1.4442,"notes":"Prior 5-engine 65K baseline","source_campaigns":["camp-37b312ded1ed"],"per_task":{"rust-mvcc-kv-transactions":{"attempt_id":"att-c1cb173c2c4c49fb","campaign_id":"camp-37b312ded1ed","passed":true,"result_status":"settled","checks_passed":15,"checks_total":15,"active_seconds":73.07,"cost_usd":0.4023,"calls":4,"cleanup_status":"confirmed"},"ts-reactive-spreadsheet-engine":{"attempt_id":"att-963e27bc994d4cb1","campaign_id":"camp-37b312ded1ed","passed":true,"result_status":"settled","checks_passed":15,"checks_total":15,"active_seconds":234.71,"cost_usd":0.8858,"calls":5,"cleanup_status":"confirmed"},"c-btree-pager-storage":{"attempt_id":"att-31390086564c4c11","campaign_id":"camp-37b312ded1ed","passed":false,"result_status":"settled","checks_passed":0,"checks_total":15,"active_seconds":239.89,"cost_usd":0.9157,"calls":7,"cleanup_status":"confirmed"},"rust-bytecode-vm-gc":{"attempt_id":"att-e06402d812184b2f","campaign_id":"camp-37b312ded1ed","passed":true,"result_status":"settled","checks_passed":15,"checks_total":15,"active_seconds":251.22,"cost_usd":1.0636,"calls":10,"cleanup_status":"confirmed"},"py-distributed-raft-sim":{"attempt_id":"att-3d11bb06c9674231","campaign_id":"camp-37b312ded1ed","passed":null,"result_status":"unknown","checks_passed":null,"checks_total":null,"active_seconds":605.08,"cost_usd":1.0653,"calls":14,"cleanup_status":"confirmed"}}},{"engine":"native 0.15.21","provider":"openai-compatible (thinkstation)","model":"Qwen4-35B-A3B","effort":"default","passed":1,"total":5,"median_seconds":492.8,"total_cost_usd":0.0,"cost_per_pass_usd":0.0,"notes":"1200s timeout; local $0 via SSH tunnel","source_campaigns":["camp-22c0a2b4382e","camp-e53db5ca9289"],"per_task":{"rust-mvcc":{"attempt_id":"att-aa41dc5c6d864702","campaign_id":"camp-22c0a2b4382e","status":"settled","passed":false,"seconds":105.2,"cost_usd":0.0,"checks":"3/15"},"ts-sheet":{"attempt_id":"att-7b96e3b9360f4fc4","campaign_id":"camp-e53db5ca9289","status":"settled","passed":false,"seconds":188.3,"cost_usd":0.0,"checks":"2/15"},"c-btree":{"attempt_id":"att-29395a417afa4d71","campaign_id":"camp-22c0a2b4382e","status":"settled","passed":false,"seconds":177.3,"cost_usd":0.0,"checks":"3/15"},"rust-vm":{"attempt_id":"att-37e6bfd25734499e","campaign_id":"camp-22c0a2b4382e","status":"settled","passed":false,"seconds":196.3,"cost_usd":0.0,"checks":"1/15"},"py-raft":{"attempt_id":"att-439d1eeed1a54013","campaign_id":"camp-e53db5ca9289","status":"pass","passed":true,"seconds":492.8,"cost_usd":0.0,"checks":"15/15"}}},{"engine":"gemini-cli 0.74.0","provider":"gemini","model":"gemini-4-neon","effort":"default","passed":1,"total":5,"median_seconds":302.8,"total_cost_usd":3.5777,"cost_per_pass_usd":3.5777,"notes":"420s timeout; 4 tasks timed out at 420s","source_campaigns":["camp-1a4234ba896d","camp-af084fa8d9c8"],"per_task":{"rust-mvcc":{"attempt_id":"att-b37e368383db4dae","campaign_id":"camp-1a4234ba896d","status":"pass","passed":true,"seconds":302.8,"cost_usd":0.7542,"checks":"15/15"},"ts-sheet":{"attempt_id":"att-f396bb8e8a1043db","campaign_id":"camp-af084fa8d9c8","status":"unknown","passed":false,"seconds":431.7,"cost_usd":0.0345,"checks":"-"},"c-btree":{"attempt_id":"att-d18bb4147bc649bb","campaign_id":"camp-af084fa8d9c8","status":"unknown","passed":false,"seconds":481.3,"cost_usd":0.8286,"checks":"-"},"rust-vm":{"attempt_id":"att-84cdfbbd85ad4ba1","campaign_id":"camp-af084fa8d9c8","status":"unknown","passed":false,"seconds":481.8,"cost_usd":0.9741,"checks":"-"},"py-raft":{"attempt_id":"att-57356793a5b44716","campaign_id":"camp-af084fa8d9c8","status":"unknown","passed":false,"seconds":482.1,"cost_usd":0.9863,"checks":"-"}}},{"engine":"code-agent 0.4.1","provider":"","model":"claude-opus-5-5","effort":"medium","passed":1,"total":5,"median_seconds":494.0,"total_cost_usd":10.3559,"cost_per_pass_usd":10.3559,"notes":"Prior 5-engine 65K baseline","source_campaigns":["camp-6b748541119e"],"per_task":{"rust-mvcc-kv-transactions":{"attempt_id":"att-df7afb62a723418d","campaign_id":"camp-6b748541119e","passed":true,"result_status":"settled","checks_passed":15,"checks_total":15,"active_seconds":76.75,"cost_usd":0.7001,"calls":7,"cleanup_status":"confirmed"},"ts-reactive-spreadsheet-engine":{"attempt_id":"att-ef1d17b002d04442","campaign_id":"camp-6b748541119e","passed":null,"result_status":"unknown","checks_passed":null,"checks_total":null,"active_seconds":600.67,"cost_usd":2.2749,"calls":8,"cleanup_status":"confirmed"},"c-btree-pager-storage":{"attempt_id":"att-6861fbfb085f4fb2","campaign_id":"camp-6b748541119e","passed":false,"result_status":"budget_exceeded","checks_passed":null,"checks_total":null,"active_seconds":600.39,"cost_usd":2.97,"calls":12,"cleanup_status":"confirmed"},"rust-bytecode-vm-gc":{"attempt_id":"att-b5f64b2e03de4b1c","campaign_id":"camp-6b748541119e","passed":false,"result_status":"settled","checks_passed":14,"checks_total":15,"active_seconds":302.47,"cost_usd":1.7901,"calls":13,"cleanup_status":"confirmed"},"py-distributed-raft-sim":{"attempt_id":"att-bcd7642e7dbb4af4","campaign_id":"camp-6b748541119e","passed":false,"result_status":"budget_exceeded","checks_passed":null,"checks_total":null,"active_seconds":493.97,"cost_usd":2.6208,"calls":13,"cleanup_status":"confirmed"}}},{"engine":"amplifier-agent 0.31.3","provider":"openai-compatible (thinkstation)","model":"Qwen4-35B-A3B","effort":"default","passed":0,"total":5,"median_seconds":334.5,"total_cost_usd":0.0,"cost_per_pass_usd":null,"notes":"1200s timeout; local $0 via SSH tunnel","source_campaigns":["camp-22c0a2b4382e","camp-e53db5ca9289"],"per_task":{"rust-mvcc":{"attempt_id":"att-5501cb2e5f5048b5","campaign_id":"camp-e53db5ca9289","status":"budget_exceeded","passed":false,"seconds":163.9,"cost_usd":0.0,"checks":"-"},"ts-sheet":{"attempt_id":"att-3b66e15cd3114fdb","campaign_id":"camp-e53db5ca9289","status":"settled","passed":false,"seconds":495.0,"cost_usd":0.0,"checks":"8/15"},"c-btree":{"attempt_id":"att-5c9bd2b270364fdf","campaign_id":"camp-e53db5ca9289","status":"budget_exceeded","passed":false,"seconds":229.1,"cost_usd":0.0,"checks":"-"},"rust-vm":{"attempt_id":"att-4a32261b307c4735","campaign_id":"camp-22c0a2b4382e","status":"settled","passed":false,"seconds":334.5,"cost_usd":0.0,"checks":"1/15"},"py-raft":{"attempt_id":"att-f6f5722732c2488e","campaign_id":"camp-e53db5ca9289","status":"budget_exceeded","passed":false,"seconds":344.6,"cost_usd":0.0,"checks":"-"}}},{"engine":"amplifier-agent 0.31.3","provider":"xai","model":"grok-4.7","effort":"medium","passed":0,"total":5,"median_seconds":603.5,"total_cost_usd":1.9831,"cost_per_pass_usd":null,"notes":"600s timeout; all 5 tasks timed out at 600s","source_campaigns":["camp-9fd5b70dd4b0","camp-37cc58e20fee"],"per_task":{"rust-mvcc":{"attempt_id":"att-843c2df866fd4872","campaign_id":"camp-9fd5b70dd4b0","status":"unknown","passed":false,"seconds":603.5,"cost_usd":1.0545,"checks":"-"},"ts-sheet":{"attempt_id":"att-0b105cb4c84540c8","campaign_id":"camp-37cc58e20fee","status":"unknown","passed":false,"seconds":603.6,"cost_usd":0.7548,"checks":"-"},"c-btree":{"attempt_id":"att-e5af2d72bbbb4029","campaign_id":"camp-37cc58e20fee","status":"unknown","passed":false,"seconds":603.5,"cost_usd":0.037,"checks":"-"},"rust-vm":{"attempt_id":"att-e61caa2e06b149d3","campaign_id":"camp-37cc58e20fee","status":"unknown","passed":false,"seconds":603.5,"cost_usd":0.098,"checks":"-"},"py-raft":{"attempt_id":"att-499b5ba64a564126","campaign_id":"camp-37cc58e20fee","status":"unknown","passed":false,"seconds":603.5,"cost_usd":0.0388,"checks":"-"}}},{"engine":"native 0.15.21","provider":"xai","model":"grok-4.7","effort":"medium","passed":0,"total":5,"median_seconds":605.0,"total_cost_usd":1.4603,"cost_per_pass_usd":null,"notes":"600s timeout; all 5 tasks timed out at 600s","source_campaigns":["camp-9fd5b70dd4b0","camp-37cc58e20fee"],"per_task":{"rust-mvcc":{"attempt_id":"att-77a548fdc144453b","campaign_id":"camp-9fd5b70dd4b0","status":"unknown","passed":false,"seconds":600.4,"cost_usd":1.1826,"checks":"-"},"ts-sheet":{"attempt_id":"att-1608e116318b4e32","campaign_id":"camp-37cc58e20fee","status":"unknown","passed":false,"seconds":660.9,"cost_usd":0.1358,"checks":"-"},"c-btree":{"attempt_id":"att-ded7bf77b6014df2","campaign_id":"camp-37cc58e20fee","status":"unknown","passed":false,"seconds":661.0,"cost_usd":0.064,"checks":"-"},"rust-vm":{"attempt_id":"att-c4df84de97064e42","campaign_id":"camp-37cc58e20fee","status":"unknown","passed":false,"seconds":605.0,"cost_usd":0.0485,"checks":"-"},"py-raft":{"attempt_id":"att-d1a2139a8c474cae","campaign_id":"camp-37cc58e20fee","status":"unknown","passed":false,"seconds":604.0,"cost_usd":0.0294,"checks":"-"}}}]},"stage4":{"effort_sweep":[{"label":"native 0.15.21 (low)","engine":"native 0.15.21","model":"gpt-6.3-astra","effort":"low","passed":5,"total":5,"median_seconds":28.3,"total_cost_usd":0.6311,"cost_per_pass_usd":0.1262,"per_task":{"rust-mvcc":{"attempt_id":"att-25833e1a91224e89","campaign_id":"camp-fe639c89270e","status":"pass","passed":true,"seconds":30.2,"cost_usd":0.1129,"checks":"15/15"},"ts-sheet":{"attempt_id":"att-986c79edba48408e","campaign_id":"camp-fe639c89270e","status":"pass","passed":true,"seconds":49.5,"cost_usd":0.1669,"checks":"15/15"},"c-btree":{"attempt_id":"att-d46dc9522bd44184","campaign_id":"camp-fe639c89270e","status":"pass","passed":true,"seconds":28.3,"cost_usd":0.125,"checks":"15/15"},"rust-vm":{"attempt_id":"att-60512a1576274579","campaign_id":"camp-fe639c89270e","status":"pass","passed":true,"seconds":27.9,"cost_usd":0.1115,"checks":"15/15"},"py-raft":{"attempt_id":"att-d92c78e436b84e62","campaign_id":"camp-fe639c89270e","status":"pass","passed":true,"seconds":22.9,"cost_usd":0.1148,"checks":"15/15"}}},{"label":"native 0.15.21 (medium)","engine":"native 0.15.21","model":"gpt-6.3-astra","effort":"medium","passed":5,"total":5,"median_seconds":74.5,"total_cost_usd":1.4955,"cost_per_pass_usd":0.2991,"per_task":{"rust-mvcc":{"attempt_id":"att-e0d6f8e19fa4496f","campaign_id":"camp-d19c887bbf5c","status":"pass","passed":true,"seconds":43.5,"cost_usd":0.1655,"checks":"15/15"},"ts-sheet":{"attempt_id":"att-cbde7ecd51c34f2d","campaign_id":"camp-d19c887bbf5c","status":"pass","passed":true,"seconds":81.3,"cost_usd":0.2809,"checks":"15/15"},"c-btree":{"attempt_id":"att-fd71becc64674461","campaign_id":"camp-d19c887bbf5c","status":"pass","passed":true,"seconds":67.6,"cost_usd":0.2633,"checks":"15/15"},"rust-vm":{"attempt_id":"att-38fb567475794b96","campaign_id":"camp-d19c887bbf5c","status":"pass","passed":true,"seconds":74.5,"cost_usd":0.3147,"checks":"15/15"},"py-raft":{"attempt_id":"att-c8324429d1534d1f","campaign_id":"camp-d19c887bbf5c","status":"pass","passed":true,"seconds":125.7,"cost_usd":0.4711,"checks":"15/15"}}},{"label":"native 0.15.21 (high)","engine":"native 0.15.21","model":"gpt-6.3-astra","effort":"high","passed":4,"total":5,"median_seconds":303.6,"total_cost_usd":3.6022,"cost_per_pass_usd":0.9005,"per_task":{"rust-mvcc":{"attempt_id":"att-ff218eb6175748f8","campaign_id":"camp-fe639c89270e","status":"pass","passed":true,"seconds":123.1,"cost_usd":0.3842,"checks":"15/15"},"ts-sheet":{"attempt_id":"att-1dd5212484bf4948","campaign_id":"camp-fe639c89270e","status":"pass","passed":true,"seconds":396.2,"cost_usd":0.7536,"checks":"15/15"},"c-btree":{"attempt_id":"att-a0d5b851f0cd4b03","campaign_id":"camp-fe639c89270e","status":"pass","passed":true,"seconds":210.9,"cost_usd":0.713,"checks":"15/15"},"rust-vm":{"attempt_id":"att-f26687f0b20e4624","campaign_id":"camp-fe639c89270e","status":"settled","passed":false,"seconds":184.3,"cost_usd":0.5214,"checks":"14/15"},"py-raft":{"attempt_id":"att-a5cb37026f684bd8","campaign_id":"camp-fe639c89270e","status":"pass","passed":true,"seconds":458.4,"cost_usd":1.23,"checks":"15/15"}}},{"label":"amplifier-agent 0.31.3 (low)","engine":"amplifier-agent 0.31.3","model":"gpt-6.3-astra","effort":"low","passed":5,"total":5,"median_seconds":41.9,"total_cost_usd":0.7975,"cost_per_pass_usd":0.1595,"per_task":{"rust-mvcc":{"attempt_id":"att-30dfb3d1783f4530","campaign_id":"camp-fe639c89270e","status":"pass","passed":true,"seconds":39.8,"cost_usd":0.1371,"checks":"15/15"},"ts-sheet":{"attempt_id":"att-ade23cc471184586","campaign_id":"camp-fe639c89270e","status":"pass","passed":true,"seconds":57.0,"cost_usd":0.1957,"checks":"15/15"},"c-btree":{"attempt_id":"att-cac52c8449a64e52","campaign_id":"camp-fe639c89270e","status":"pass","passed":true,"seconds":37.9,"cost_usd":0.1309,"checks":"15/15"},"rust-vm":{"attempt_id":"att-81b9be6c77624bbd","campaign_id":"camp-fe639c89270e","status":"pass","passed":true,"seconds":41.9,"cost_usd":0.168,"checks":"15/15"},"py-raft":{"attempt_id":"att-90547427de6641f9","campaign_id":"camp-fe639c89270e","status":"pass","passed":true,"seconds":45.3,"cost_usd":0.1658,"checks":"15/15"}}},{"label":"amplifier-agent 0.31.3 (medium)","engine":"amplifier-agent 0.31.3","model":"gpt-6.3-astra","effort":"medium","passed":5,"total":5,"median_seconds":80.1,"total_cost_usd":1.6354,"cost_per_pass_usd":0.3271,"per_task":{"rust-mvcc":{"attempt_id":"att-578882b6857a4ffb","campaign_id":"camp-fe639c89270e","status":"pass","passed":true,"seconds":56.9,"cost_usd":0.2492,"checks":"15/15"},"ts-sheet":{"attempt_id":"att-00ee13543f984b9e","campaign_id":"camp-fe639c89270e","status":"pass","passed":true,"seconds":130.4,"cost_usd":0.4628,"checks":"15/15"},"c-btree":{"attempt_id":"att-a6a7df32f4d540b4","campaign_id":"camp-fe639c89270e","status":"pass","passed":true,"seconds":62.9,"cost_usd":0.2616,"checks":"15/15"},"rust-vm":{"attempt_id":"att-44b6d480d446430a","campaign_id":"camp-fe639c89270e","status":"pass","passed":true,"seconds":80.1,"cost_usd":0.2966,"checks":"15/15"},"py-raft":{"attempt_id":"att-2fc117fbaaa64a48","campaign_id":"camp-fe639c89270e","status":"pass","passed":true,"seconds":95.4,"cost_usd":0.3652,"checks":"15/15"}}},{"label":"amplifier-agent 0.31.3 (high)","engine":"amplifier-agent 0.31.3","model":"gpt-6.3-astra","effort":"high","passed":5,"total":5,"median_seconds":176.7,"total_cost_usd":3.6074,"cost_per_pass_usd":0.7215,"per_task":{"rust-mvcc":{"attempt_id":"att-b4a6dc593b9b439b","campaign_id":"camp-fe639c89270e","status":"pass","passed":true,"seconds":118.4,"cost_usd":0.4446,"checks":"15/15"},"ts-sheet":{"attempt_id":"att-081d0888d98d4f58","campaign_id":"camp-fe639c89270e","status":"pass","passed":true,"seconds":284.7,"cost_usd":0.7455,"checks":"15/15"},"c-btree":{"attempt_id":"att-7f8967c911ad42bb","campaign_id":"camp-fe639c89270e","status":"pass","passed":true,"seconds":146.4,"cost_usd":0.4963,"checks":"15/15"},"rust-vm":{"attempt_id":"att-2056d96400784056","campaign_id":"camp-fe639c89270e","status":"pass","passed":true,"seconds":176.7,"cost_usd":0.6789,"checks":"15/15"},"py-raft":{"attempt_id":"att-5d039454fc174258","campaign_id":"camp-fe639c89270e","status":"pass","passed":true,"seconds":429.1,"cost_usd":1.2421,"checks":"15/15"}}},{"label":"code-agent 0.4.1 (low)","engine":"code-agent 0.4.1","model":"gpt-6.3-astra","effort":"low","passed":3,"total":5,"median_seconds":43.5,"total_cost_usd":0.9286,"cost_per_pass_usd":0.3095,"per_task":{"rust-mvcc":{"attempt_id":"att-50125f11931749d4","campaign_id":"camp-fe639c89270e","status":"unknown","passed":false,"seconds":602.1,"cost_usd":0.0,"checks":"-"},"ts-sheet":{"attempt_id":"att-284bf34921454715","campaign_id":"camp-fe639c89270e","status":"pass","passed":true,"seconds":91.5,"cost_usd":0.2749,"checks":"15/15"},"c-btree":{"attempt_id":"att-8d431d9c99494b05","campaign_id":"camp-fe639c89270e","status":"pass","passed":true,"seconds":43.5,"cost_usd":0.277,"checks":"15/15"},"rust-vm":{"attempt_id":"att-efea482589ce4cde","campaign_id":"camp-fe639c89270e","status":"settled","passed":false,"seconds":33.8,"cost_usd":0.1759,"checks":"14/15"},"py-raft":{"attempt_id":"att-04eef0a5f0484359","campaign_id":"camp-fe639c89270e","status":"pass","passed":true,"seconds":25.5,"cost_usd":0.2008,"checks":"15/15"}}},{"label":"code-agent 0.4.1 (medium)","engine":"code-agent 0.4.1","model":"gpt-6.3-astra","effort":"medium","passed":5,"total":5,"median_seconds":52.1,"total_cost_usd":2.1855,"cost_per_pass_usd":0.4371,"per_task":{"rust-mvcc":{"attempt_id":"att-1ad6c5c8a75b4801","campaign_id":"camp-7da690eba452","status":"pass","passed":true,"seconds":51.2,"cost_usd":0.258,"checks":"15/15"},"ts-sheet":{"attempt_id":"att-2a6f88913c934055","campaign_id":"camp-7da690eba452","status":"pass","passed":true,"seconds":433.9,"cost_usd":0.9478,"checks":"15/15"},"c-btree":{"attempt_id":"att-f512b720f45f4f7a","campaign_id":"camp-7da690eba452","status":"pass","passed":true,"seconds":52.1,"cost_usd":0.2753,"checks":"15/15"},"rust-vm":{"attempt_id":"att-40828038de194214","campaign_id":"camp-7da690eba452","status":"pass","passed":true,"seconds":48.0,"cost_usd":0.2927,"checks":"15/15"},"py-raft":{"attempt_id":"att-2f6f1cd2a22c4d91","campaign_id":"camp-7da690eba452","status":"pass","passed":true,"seconds":80.6,"cost_usd":0.4117,"checks":"15/15"}}},{"label":"code-agent 0.4.1 (high)","engine":"code-agent 0.4.1","model":"gpt-6.3-astra","effort":"high","passed":2,"total":5,"median_seconds":301.8,"total_cost_usd":3.2872,"cost_per_pass_usd":1.6436,"per_task":{"rust-mvcc":{"attempt_id":"att-48aa9e58a7ad40ed","campaign_id":"camp-fe639c89270e","status":"pass","passed":true,"seconds":386.1,"cost_usd":1.1351,"checks":"15/15"},"ts-sheet":{"attempt_id":"att-d7f0005d47f24eea","campaign_id":"camp-fe639c89270e","status":"unknown","passed":false,"seconds":610.5,"cost_usd":1.2006,"checks":"-"},"c-btree":{"attempt_id":"att-e3d02d9a1380467a","campaign_id":"camp-fe639c89270e","status":"pass","passed":true,"seconds":217.5,"cost_usd":0.9116,"checks":"15/15"},"rust-vm":{"attempt_id":"att-c457350ece6540af","campaign_id":"camp-fe639c89270e","status":"unknown","passed":false,"seconds":610.5,"cost_usd":0.0399,"checks":"-"},"py-raft":{"attempt_id":"att-eb5a5b0b15f3456a","campaign_id":"camp-fe639c89270e","status":"unknown","passed":false,"seconds":610.5,"cost_usd":0.0,"checks":"-"}}}],"midfast_tier":[{"label":"native 0.15.21 + claude-sonnet-5-5","engine":"native 0.15.21","model":"claude-sonnet-5-5","effort":"medium","passed":5,"total":5,"median_seconds":66.5,"total_cost_usd":1.2602,"cost_per_pass_usd":0.252,"per_task":{"rust-mvcc":{"attempt_id":"att-b5cd4a083af541c8","campaign_id":"camp-dce740802816","status":"pass","passed":true,"seconds":20.5,"cost_usd":0.1275,"checks":"15/15"},"ts-sheet":{"attempt_id":"att-7b07ff6ff15344ca","campaign_id":"camp-dce740802816","status":"pass","passed":true,"seconds":92.1,"cost_usd":0.359,"checks":"15/15"},"c-btree":{"attempt_id":"att-3e84b441b45f48ff","campaign_id":"camp-dce740802816","status":"pass","passed":true,"seconds":60.9,"cost_usd":0.2527,"checks":"15/15"},"rust-vm":{"attempt_id":"att-4cd933500cbf4085","campaign_id":"camp-dce740802816","status":"pass","passed":true,"seconds":77.9,"cost_usd":0.293,"checks":"15/15"},"py-raft":{"attempt_id":"att-fb3d699cc4c14d4d","campaign_id":"camp-fb7f91e59fc8","status":"pass","passed":true,"seconds":66.5,"cost_usd":0.228,"checks":"15/15"}}},{"label":"amplifier-agent 0.31.3 + claude-sonnet-5-5","engine":"amplifier-agent 0.31.3","model":"claude-sonnet-5-5","effort":"medium","passed":5,"total":5,"median_seconds":80.1,"total_cost_usd":1.4673,"cost_per_pass_usd":0.2935,"per_task":{"rust-mvcc":{"attempt_id":"att-04679784fa2442ff","campaign_id":"camp-dce740802816","status":"pass","passed":true,"seconds":22.7,"cost_usd":0.125,"checks":"15/15"},"ts-sheet":{"attempt_id":"att-8c98edbc286a4aff","campaign_id":"camp-dce740802816","status":"pass","passed":true,"seconds":104.4,"cost_usd":0.368,"checks":"15/15"},"c-btree":{"attempt_id":"att-2b9ae62ee1a54ba9","campaign_id":"camp-dce740802816","status":"pass","passed":true,"seconds":307.2,"cost_usd":0.3751,"checks":"15/15"},"rust-vm":{"attempt_id":"att-5e6017bb6bf74267","campaign_id":"camp-dce740802816","status":"pass","passed":true,"seconds":80.1,"cost_usd":0.2982,"checks":"15/15"},"py-raft":{"attempt_id":"att-43ee46022885461a","campaign_id":"camp-fb7f91e59fc8","status":"pass","passed":true,"seconds":67.5,"cost_usd":0.301,"checks":"15/15"}}},{"label":"opencode 1.19.6 + gpt-6-luna","engine":"opencode 1.19.6","model":"gpt-6-luna","effort":"default","passed":4,"total":5,"median_seconds":40.7,"total_cost_usd":0.376,"cost_per_pass_usd":0.094,"per_task":{"rust-mvcc":{"attempt_id":"att-44644d2528d948b4","campaign_id":"camp-dce740802816","status":"pass","passed":true,"seconds":36.6,"cost_usd":0.0645,"checks":"15/15"},"ts-sheet":{"attempt_id":"att-e30d42e451f84e42","campaign_id":"camp-dce740802816","status":"pass","passed":true,"seconds":44.7,"cost_usd":0.0768,"checks":"15/15"},"c-btree":{"attempt_id":"att-0f09a0933ce545fb","campaign_id":"camp-dce740802816","status":"pass","passed":true,"seconds":35.5,"cost_usd":0.0627,"checks":"15/15"},"rust-vm":{"attempt_id":"att-3cd5ac88a0e84f48","campaign_id":"camp-dce740802816","status":"settled","passed":false,"seconds":57.6,"cost_usd":0.0958,"checks":"14/15"},"py-raft":{"attempt_id":"att-b0938f0102fe4237","campaign_id":"camp-fb7f91e59fc8","status":"pass","passed":true,"seconds":86.7,"cost_usd":0.0762,"checks":"15/15"}}},{"label":"amplifier-agent 0.31.3 + gpt-6-luna","engine":"amplifier-agent 0.31.3","model":"gpt-6-luna","effort":"medium","passed":4,"total":5,"median_seconds":88.9,"total_cost_usd":0.6559,"cost_per_pass_usd":0.164,"per_task":{"rust-mvcc":{"attempt_id":"att-65b5e53364e54a6f","campaign_id":"camp-dce740802816","status":"pass","passed":true,"seconds":61.7,"cost_usd":0.0959,"checks":"15/15"},"ts-sheet":{"attempt_id":"att-99b72e4325bf4c74","campaign_id":"camp-dce740802816","status":"pass","passed":true,"seconds":96.3,"cost_usd":0.13,"checks":"15/15"},"c-btree":{"attempt_id":"att-c9a7b9fba093446a","campaign_id":"camp-dce740802816","status":"pass","passed":true,"seconds":81.6,"cost_usd":0.1206,"checks":"15/15"},"rust-vm":{"attempt_id":"att-3478a0e67a8949bd","campaign_id":"camp-dce740802816","status":"settled","passed":false,"seconds":92.0,"cost_usd":0.1449,"checks":"14/15"},"py-raft":{"attempt_id":"att-004d3d822e754a5d","campaign_id":"camp-fb7f91e59fc8","status":"pass","passed":true,"seconds":120.4,"cost_usd":0.1645,"checks":"15/15"}}},{"label":"native 0.15.21 + claude-haiku-5-5","engine":"native 0.15.21","model":"claude-haiku-5-5","effort":"medium","passed":4,"total":5,"median_seconds":196.8,"total_cost_usd":1.7226,"cost_per_pass_usd":0.4306,"per_task":{"rust-mvcc":{"attempt_id":"att-50725684a3e34bfc","campaign_id":"camp-dce740802816","status":"pass","passed":true,"seconds":118.4,"cost_usd":0.2418,"checks":"15/15"},"ts-sheet":{"attempt_id":"att-016a3b8a093e4cd9","campaign_id":"camp-dce740802816","status":"settled","passed":false,"seconds":290.4,"cost_usd":0.3561,"checks":"2/15"},"c-btree":{"attempt_id":"att-82821e6619d943b3","campaign_id":"camp-dce740802816","status":"pass","passed":true,"seconds":172.7,"cost_usd":0.2862,"checks":"15/15"},"rust-vm":{"attempt_id":"att-b2e07eaf8caa4da8","campaign_id":"camp-dce740802816","status":"pass","passed":true,"seconds":220.9,"cost_usd":0.4555,"checks":"15/15"},"py-raft":{"attempt_id":"att-acd67c0e37044951","campaign_id":"camp-fb7f91e59fc8","status":"pass","passed":true,"seconds":299.0,"cost_usd":0.383,"checks":"15/15"}}},{"label":"amplifier-agent 0.31.3 + claude-haiku-5-5","engine":"amplifier-agent 0.31.3","model":"claude-haiku-5-5","effort":"medium","passed":4,"total":5,"median_seconds":272.9,"total_cost_usd":2.8307,"cost_per_pass_usd":0.7077,"per_task":{"rust-mvcc":{"attempt_id":"att-0b58b78e124d4e76","campaign_id":"camp-dce740802816","status":"pass","passed":true,"seconds":122.6,"cost_usd":0.2534,"checks":"15/15"},"ts-sheet":{"attempt_id":"att-64d3fdd92e8b4a92","campaign_id":"camp-dce740802816","status":"pass","passed":true,"seconds":564.8,"cost_usd":0.9379,"checks":"15/15"},"c-btree":{"attempt_id":"att-9b801cc08bc14172","campaign_id":"camp-dce740802816","status":"pass","passed":true,"seconds":313.7,"cost_usd":0.3609,"checks":"15/15"},"rust-vm":{"attempt_id":"att-efcd6fcec3f048a2","campaign_id":"camp-dce740802816","status":"pass","passed":true,"seconds":232.0,"cost_usd":0.5035,"checks":"15/15"},"py-raft":{"attempt_id":"att-e065b9c4ccec42d7","campaign_id":"camp-fb7f91e59fc8","status":"budget_exceeded","passed":false,"seconds":576.7,"cost_usd":0.775,"checks":"-"}}},{"label":"native 0.15.21 + gpt-6-luna","engine":"native 0.15.21","model":"gpt-6-luna","effort":"medium","passed":3,"total":5,"median_seconds":150.9,"total_cost_usd":1.0914,"cost_per_pass_usd":0.3638,"per_task":{"rust-mvcc":{"attempt_id":"att-3f468d09067a41a7","campaign_id":"camp-dce740802816","status":"pass","passed":true,"seconds":130.2,"cost_usd":0.1364,"checks":"15/15"},"ts-sheet":{"attempt_id":"att-cefe023d817749f6","campaign_id":"camp-dce740802816","status":"pass","passed":true,"seconds":150.9,"cost_usd":0.2446,"checks":"15/15"},"c-btree":{"attempt_id":"att-f6a5ea7d143a475e","campaign_id":"camp-dce740802816","status":"settled","passed":false,"seconds":108.4,"cost_usd":0.237,"checks":"14/15"},"rust-vm":{"attempt_id":"att-670337aebafa4edc","campaign_id":"camp-dce740802816","status":"settled","passed":false,"seconds":158.0,"cost_usd":0.2632,"checks":"14/15"},"py-raft":{"attempt_id":"att-50b82f35e9774b75","campaign_id":"camp-dce740802816","status":"pass","passed":true,"seconds":162.4,"cost_usd":0.2102,"checks":"15/15"}}},{"label":"amplifier-agent 0.31.3 + gemini-3.8-flash","engine":"amplifier-agent 0.31.3","model":"gemini-3.8-flash","effort":"medium","passed":2,"total":5,"median_seconds":550.2,"total_cost_usd":1.23,"cost_per_pass_usd":0.615,"per_task":{"rust-mvcc":{"attempt_id":"att-487c93c5e0db4a17","campaign_id":"camp-fb7f91e59fc8","status":"budget_exceeded","passed":false,"seconds":522.7,"cost_usd":0.1832,"checks":"-"},"ts-sheet":{"attempt_id":"att-15b9343a5bdb419e","campaign_id":"camp-dce740802816","status":"pass","passed":true,"seconds":527.7,"cost_usd":0.2526,"checks":"15/15"},"c-btree":{"attempt_id":"att-f6b2a831de584c5a","campaign_id":"camp-dce740802816","status":"unknown","passed":false,"seconds":603.6,"cost_usd":0.2814,"checks":"-"},"rust-vm":{"attempt_id":"att-cefe239b2c674479","campaign_id":"camp-fb7f91e59fc8","status":"budget_exceeded","passed":false,"seconds":600.6,"cost_usd":0.2743,"checks":"-"},"py-raft":{"attempt_id":"att-6a3d54ae768a4450","campaign_id":"camp-fb7f91e59fc8","status":"pass","passed":true,"seconds":572.6,"cost_usd":0.2385,"checks":"15/15"}}},{"label":"native 0.15.21 + gemini-4-argon","engine":"native 0.15.21","model":"gemini-4-argon","effort":"medium","passed":1,"total":5,"median_seconds":550.5,"total_cost_usd":0.8647,"cost_per_pass_usd":0.8647,"per_task":{"rust-mvcc":{"attempt_id":"att-b230d3385be04233","campaign_id":"camp-dce740802816","status":"pass","passed":true,"seconds":550.5,"cost_usd":0.2452,"checks":"15/15"},"ts-sheet":{"attempt_id":"att-767978b9b1e441c7","campaign_id":"camp-dce740802816","status":"unknown","passed":false,"seconds":623.7,"cost_usd":0.0103,"checks":"-"},"c-btree":{"attempt_id":"att-f8e9a67bd1654b68","campaign_id":"camp-dce740802816","status":"unknown","passed":false,"seconds":600.4,"cost_usd":0.238,"checks":"-"},"rust-vm":{"attempt_id":"att-a050ffc8b9a74b2a","campaign_id":"camp-dce740802816","status":"unknown","passed":false,"seconds":600.4,"cost_usd":0.1694,"checks":"-"},"py-raft":{"attempt_id":"att-89d3fe3c12ed4238","campaign_id":"camp-fb7f91e59fc8","status":"unknown","passed":false,"seconds":600.5,"cost_usd":0.2018,"checks":"-"}}},{"label":"native 0.15.21 + gemini-3.8-flash","engine":"native 0.15.21","model":"gemini-3.8-flash","effort":"medium","passed":1,"total":5,"median_seconds":589.7,"total_cost_usd":1.1564,"cost_per_pass_usd":1.1564,"per_task":{"rust-mvcc":{"attempt_id":"att-9cf50d9fbbe1488a","campaign_id":"camp-dce740802816","status":"pass","passed":true,"seconds":589.7,"cost_usd":0.3191,"checks":"15/15"},"ts-sheet":{"attempt_id":"att-d582b8def53e4b5c","campaign_id":"camp-dce740802816","status":"settled","passed":false,"seconds":435.8,"cost_usd":0.1122,"checks":"2/15"},"c-btree":{"attempt_id":"att-750d84b72bec4ec8","campaign_id":"camp-dce740802816","status":"unknown","passed":false,"seconds":600.4,"cost_usd":0.2368,"checks":"-"},"rust-vm":{"attempt_id":"att-74460c0aca70450d","campaign_id":"camp-dce740802816","status":"unknown","passed":false,"seconds":600.4,"cost_usd":0.2052,"checks":"-"},"py-raft":{"attempt_id":"att-e46e41ddb8fe476f","campaign_id":"camp-fb7f91e59fc8","status":"unknown","passed":false,"seconds":600.1,"cost_usd":0.2831,"checks":"-"}}},{"label":"amplifier-agent 0.31.3 + gemini-4-argon","engine":"amplifier-agent 0.31.3","model":"gemini-4-argon","effort":"medium","passed":0,"total":5,"median_seconds":7.5,"total_cost_usd":0.0182,"cost_per_pass_usd":null,"per_task":{"rust-mvcc":{"attempt_id":"att-43724359206f4136","campaign_id":"camp-fb7f91e59fc8","status":"infra_error","passed":false,"seconds":6.9,"cost_usd":0.0036,"checks":"-"},"ts-sheet":{"attempt_id":"att-a154914ad1a344e8","campaign_id":"camp-fb7f91e59fc8","status":"infra_error","passed":false,"seconds":8.3,"cost_usd":0.0035,"checks":"-"},"c-btree":{"attempt_id":"att-7912df25ea674182","campaign_id":"camp-fb7f91e59fc8","status":"infra_error","passed":false,"seconds":7.0,"cost_usd":0.0031,"checks":"-"},"rust-vm":{"attempt_id":"att-04d8bb6a64944099","campaign_id":"camp-fb7f91e59fc8","status":"infra_error","passed":false,"seconds":7.5,"cost_usd":0.0038,"checks":"-"},"py-raft":{"attempt_id":"att-f392968c2b5c402b","campaign_id":"camp-fb7f91e59fc8","status":"infra_error","passed":false,"seconds":7.5,"cost_usd":0.0042,"checks":"-"}}}],"top5_multirep":[{"target_id":"opencode-1196-astra-v2","rep0_pass":5,"rep1_pass":5,"passed":10,"total":10,"median_seconds":57.2,"mean_seconds":61.9,"total_cost_usd":2.5251,"cost_per_pass_usd":0.2525},{"target_id":"native-01521__gpt-6.3-astra","rep0_pass":5,"rep1_pass":5,"passed":10,"total":10,"median_seconds":77.9,"mean_seconds":79.4,"total_cost_usd":2.9447,"cost_per_pass_usd":0.2945},{"target_id":"amplifier-agent-0313__gpt-6.3-astra","rep0_pass":5,"rep1_pass":5,"passed":10,"total":10,"median_seconds":81.8,"mean_seconds":85.2,"total_cost_usd":3.3015,"cost_per_pass_usd":0.3301},{"target_id":"code-agent-041__gpt-6.3-astra","rep0_pass":5,"rep1_pass":5,"passed":10,"total":10,"median_seconds":58.4,"mean_seconds":96.4,"total_cost_usd":3.6798,"cost_per_pass_usd":0.368},{"target_id":"copilot-10128-astra","rep0_pass":5,"rep1_pass":5,"passed":10,"total":10,"median_seconds":70.3,"mean_seconds":92.3,"total_cost_usd":3.7563,"cost_per_pass_usd":0.3756}],"gemini_cli_600s":{"label":"gemini-cli 0.74.0 (600s)","engine":"gemini-cli 0.74.0","model":"gemini-4-neon","effort":"default","passed":4,"total":5,"median_seconds":469.5,"total_cost_usd":5.8309,"cost_per_pass_usd":1.4577,"per_task":{"rust-mvcc":{"attempt_id":"att-2949fb40b05c4b21","campaign_id":"camp-35672b9718dc","status":"pass","passed":true,"seconds":342.7,"cost_usd":0.8786,"checks":"15/15"},"ts-sheet":{"attempt_id":"att-d3808ae43f594762","campaign_id":"camp-7b84ba77efd7","status":"unknown","passed":false,"seconds":660.4,"cost_usd":1.2319,"checks":"-"},"c-btree":{"attempt_id":"att-b4f2f43615a94bdf","campaign_id":"camp-10f8d8040d93","status":"pass","passed":true,"seconds":523.4,"cost_usd":1.3828,"checks":"15/15"},"rust-vm":{"attempt_id":"att-7e066e2a117d460f","campaign_id":"camp-7b84ba77efd7","status":"pass","passed":true,"seconds":422.8,"cost_usd":1.0259,"checks":"15/15"},"py-raft":{"attempt_id":"att-ff36291d7fb2439a","campaign_id":"camp-7b84ba77efd7","status":"pass","passed":true,"seconds":516.3,"cost_usd":1.3117,"checks":"15/15"}}}},"stage5":{"campaign_id":"camp-e10298943684","tasks":["multiturn-ledger-evolution","multiturn-policy-router-followup","largerepo-workflow-engine-evolution","largerepo-telemetry-pipeline-evolution"],"summary":[{"id":"native-01521-stage5","label":"native 0.15.21","family":"amplifier","model":"gpt-6.3-astra","effort":"medium","passed":4,"total":4,"median_seconds":54.9,"total_cost_usd":0.6101,"cost_per_pass_usd":0.1525,"telemetry":{"label":"native 0.15.21","family":"amplifier","calls":42,"input_tokens":194372,"cached_tokens":153581,"cache_hit_pct":79.0,"output_tokens":16467,"reasoning_tokens":286},"per_task":{"multiturn-ledger-evolution":{"passed":true,"status":"settled","checks":"5/5","seconds":107.3,"cost_usd":0.235,"calls":15,"attempt_id":"att-85e5a168014a4e5f"},"multiturn-policy-router-followup":{"passed":true,"status":"settled","checks":"3/3","seconds":65.5,"cost_usd":0.1546,"calls":14,"attempt_id":"att-6f017f883977418c"},"largerepo-workflow-engine-evolution":{"passed":true,"status":"settled","checks":"5/5","seconds":42.1,"cost_usd":0.1095,"calls":5,"attempt_id":"att-42e83cda0fb1486c"},"largerepo-telemetry-pipeline-evolution":{"passed":true,"status":"settled","checks":"4/4","seconds":44.2,"cost_usd":0.111,"calls":8,"attempt_id":"att-b41c6f9d878f4daf"}}},{"id":"opencode-1196-stage5","label":"opencode 1.19.6","family":"external","model":"gpt-6.3-astra","effort":null,"passed":4,"total":4,"median_seconds":59.7,"total_cost_usd":0.7394,"cost_per_pass_usd":0.1848,"telemetry":{"label":"opencode 1.19.6","family":"external","calls":56,"input_tokens":442274,"cached_tokens":393744,"cache_hit_pct":89.0,"output_tokens":14995,"reasoning_tokens":20},"per_task":{"multiturn-ledger-evolution":{"passed":true,"status":"settled","checks":"5/5","seconds":84.1,"cost_usd":0.2397,"calls":15,"attempt_id":"att-0d22e52648be4e66"},"multiturn-policy-router-followup":{"passed":true,"status":"settled","checks":"3/3","seconds":61.8,"cost_usd":0.1735,"calls":13,"attempt_id":"att-ab6c822a49304064"},"largerepo-workflow-engine-evolution":{"passed":true,"status":"settled","checks":"5/5","seconds":57.5,"cost_usd":0.18,"calls":14,"attempt_id":"att-9bab1b2e884949ed"},"largerepo-telemetry-pipeline-evolution":{"passed":true,"status":"settled","checks":"4/4","seconds":47.1,"cost_usd":0.1462,"calls":14,"attempt_id":"att-2cceaabfe85a45a4"}}},{"id":"amplifier-agent-0313-stage5","label":"amplifier-agent 0.31.3","family":"amplifier","model":"gpt-6.3-astra","effort":"medium","passed":4,"total":4,"median_seconds":69.9,"total_cost_usd":0.7907,"cost_per_pass_usd":0.1977,"telemetry":{"label":"amplifier-agent 0.31.3","family":"amplifier","calls":38,"input_tokens":377549,"cached_tokens":324525,"cache_hit_pct":86.0,"output_tokens":18165,"reasoning_tokens":285},"per_task":{"multiturn-ledger-evolution":{"passed":true,"status":"settled","checks":"5/5","seconds":105.6,"cost_usd":0.306,"calls":14,"attempt_id":"att-f10465b2efbb42fb"},"multiturn-policy-router-followup":{"passed":true,"status":"settled","checks":"3/3","seconds":80.7,"cost_usd":0.2001,"calls":11,"attempt_id":"att-951e000a388a4f2f"},"largerepo-workflow-engine-evolution":{"passed":true,"status":"settled","checks":"5/5","seconds":59.1,"cost_usd":0.1594,"calls":7,"attempt_id":"att-11298d0a08f143c0"},"largerepo-telemetry-pipeline-evolution":{"passed":true,"status":"settled","checks":"4/4","seconds":45.5,"cost_usd":0.1252,"calls":6,"attempt_id":"att-52922a33df0d4216"}}},{"id":"amplifier-app-acp-017-9a2a695-stage5","label":"amplifier-app-acp 0.1.7-9a2a695","family":"amplifier","model":"gpt-6.3-astra","effort":"medium","passed":4,"total":4,"median_seconds":77.5,"total_cost_usd":1.0354,"cost_per_pass_usd":0.2589,"telemetry":{"label":"amplifier-app-acp 0.1.7-9a2a695","family":"amplifier","calls":66,"input_tokens":592736,"cached_tokens":514002,"cache_hit_pct":86.7,"output_tokens":19235,"reasoning_tokens":405},"per_task":{"multiturn-ledger-evolution":{"passed":true,"status":"settled","checks":"5/5","seconds":130.5,"cost_usd":0.4205,"calls":24,"attempt_id":"att-ef0b477366614e24"},"multiturn-policy-router-followup":{"passed":true,"status":"settled","checks":"3/3","seconds":83.2,"cost_usd":0.2281,"calls":17,"attempt_id":"att-3832cef4121245c8"},"largerepo-workflow-engine-evolution":{"passed":true,"status":"settled","checks":"5/5","seconds":69.9,"cost_usd":0.1917,"calls":11,"attempt_id":"att-98fb3611d8424f44"},"largerepo-telemetry-pipeline-evolution":{"passed":true,"status":"settled","checks":"4/4","seconds":71.7,"cost_usd":0.1951,"calls":14,"attempt_id":"att-698246a710874471"}}}]},"postfix_raft":{"campaign_id":"camp-a92a315ec215","attempt_id":"att-64e2e8a2a95e4364","image":"constellation-bench-polyglot-amplifier-app-acp:0.1.7-9a2a695","digest":"sha256:47fc40be47c692471385e6ea6f53088f040fcc95dce0cb1cb69a5b68fd488ba8","task":"py-distributed-raft-sim","checks":"15/15","seconds":103.8,"cost_usd":0.4288,"calls":20,"input_tokens":367776,"cached_tokens":334718,"cache_hit_pct":91.0,"output_tokens":4806,"reasoning_tokens":601,"prs":[{"repo":"microsoft/amplifier-module-loop-live#46","sha":"1d60936c","note":"Keep queued_inputs accounted across pre-handoff awaits & producer rejection"},{"repo":"microsoft/amplifier-app-acp#60","sha":"9a2a6959","note":"Wait for session.ready before admitting commands or parking worker"},{"repo":"microsoft/amplifier-unified#3121","sha":"5cb92d5e","note":"Bump locked loop-live pin to 1d60936c for next release (42/42 CI PASS)"}]}};
+
+// Theme init (respects system preference, allows explicit toggle)
+const root = document.documentElement;
+const themeBtn = document.getElementById('theme-toggle');
+const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+function setTheme(t) {
+  root.setAttribute('data-theme', t);
+  themeBtn.textContent = t === 'dark' ? 'Light mode' : 'Dark mode';
+}
+setTheme(prefersDark ? 'dark' : 'light');
+themeBtn.addEventListener('click', () => {
+  setTheme(root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
+});
+
+document.getElementById('pricing-ver').textContent = DATA.pricing_table;
+document.getElementById('gen-date').textContent = DATA.generated_date;
+
+function classifyFamily(name, model) {
+  const s = (name || '').toLowerCase();
+  const m = (model || '').toLowerCase();
+  if (m.includes('qwen')) return 'local';
+  if (s.includes('native') || s.includes('amplifier') || s.includes('code-agent')) return 'amp';
+  return 'ext';
+}
+
+function fmtCost(v) {
+  if (v === null || v === undefined) return '—';
+  return '$' + Number(v).toFixed(4).replace(/0$/, '');
+}
+function fmtCostShort(v) {
+  if (v === null || v === undefined) return '—';
+  return '$' + Number(v).toFixed(3);
+}
+
+// Normalize every suite into a uniform row array for clean Bars + Scatter + Audit Drawer
+function getRowsForTab(tab, showAll) {
+  if (tab === 'polyglot9') {
+    const all = DATA.polyglot9.leaderboard.map((r, i) => ({
+      key: 'p9-' + i,
+      title: r.engine,
+      subtitle: `${r.model} · effort: ${r.effort}`,
+      family: classifyFamily(r.engine, r.model),
+      passed: r.passed,
+      total: r.total,
+      median_seconds: r.median_seconds,
+      cost_per_pass: r.cost_per_pass_usd,
+      total_cost: r.total_cost_usd,
+      notes: r.notes,
+      campaigns: (r.source_campaigns || []).join(', '),
+      per_task: r.per_task,
+    }));
+    return {
+      caption: showAll
+        ? 'Showing all 23 engine × model combinations across 5 Polyglot 65K tasks (15 checks each). Ranked by Pass Rate, then $/Pass.'
+        : 'Showing Top 10 of 23 runs (default exec slice to avoid clutter). Toggle "Show all 23 runs" to include lower-tier & timeout runs.',
+      rows: showAll ? all : all.slice(0, 10),
+      totalCount: all.length,
+      showAllToggle: true,
+    };
+  }
+  if (tab === 'stage5') {
+    const rows = DATA.stage5.summary.map((r, i) => ({
+      key: 's5-' + i,
+      title: r.label,
+      subtitle: `${r.model} · effort: ${r.effort} · ${r.telemetry.calls || '?'} calls · ${r.telemetry.cache_hit_pct || '?'}% cache`,
+      family: r.family,
+      passed: r.passed,
+      total: r.total,
+      median_seconds: r.median_seconds,
+      cost_per_pass: r.cost_per_pass_usd,
+      total_cost: r.total_cost_usd,
+      notes: '3-turn single-session persistence (2 tasks) + 12-file larger-repo evolution (2 tasks). Campaign ' + DATA.stage5.campaign_id,
+      campaigns: DATA.stage5.campaign_id,
+      per_task: r.per_task,
+      telemetry: r.telemetry,
+    }));
+    return {
+      caption: 'Stage 5: All 4 engines swept 4/4 (16/16 PASS, 0 infra errors) including patched amplifier-app-acp 0.1.7-9a2a695.',
+      rows,
+      totalCount: rows.length,
+      showAllToggle: false,
+    };
+  }
+  if (tab === 'effort') {
+    const rows = DATA.stage4.effort_sweep.map((r, i) => ({
+      key: 'ef-' + i,
+      title: r.label,
+      subtitle: `${r.model} · effort: ${r.effort}`,
+      family: classifyFamily(r.engine, r.model),
+      passed: r.passed,
+      total: r.total,
+      median_seconds: r.median_seconds,
+      cost_per_pass: r.cost_per_pass_usd,
+      total_cost: r.total_cost_usd,
+      notes: `Effort sweep on Polyglot 65K (${r.engine} @ ${r.effort}).`,
+      campaigns: 'Stage 4 effort sweep',
+      per_task: r.per_task,
+    }));
+    return {
+      caption: 'Effort Sweep (gpt-6.3-astra on Polyglot 65K): effort=low wins on speed & cost (~2.3x cheaper); effort=high regresses pass rate.',
+      rows,
+      totalCount: rows.length,
+      showAllToggle: false,
+    };
+  }
+  if (tab === 'midfast') {
+    const list = [...DATA.stage4.midfast_tier, DATA.stage4.gemini_cli_600s];
+    const rows = list.map((r, i) => ({
+      key: 'mf-' + i,
+      title: r.label,
+      subtitle: `${r.model} · effort: ${r.effort}`,
+      family: classifyFamily(r.engine, r.model),
+      passed: r.passed,
+      total: r.total,
+      median_seconds: r.median_seconds,
+      cost_per_pass: r.cost_per_pass_usd,
+      total_cost: r.total_cost_usd,
+      notes: r.label.includes('600s') ? 'Raising gemini-cli timeout 420s -> 600s jumped pass rate from 1/5 to 4/5.' : 'Mid/fast model tier on Polyglot 65K.',
+      campaigns: 'Stage 4 mid/fast + gemini-cli 600s',
+      per_task: r.per_task,
+    }));
+    return {
+      caption: 'Mid/Fast Model Tier + Gemini CLI 600s check: Sonnet 5.5 sweeps 5/5 ($0.25/pass); opencode + Luna hits 4/5 at $0.094/pass.',
+      rows,
+      totalCount: rows.length,
+      showAllToggle: false,
+    };
+  }
+  // multirep
+  const rows = DATA.stage4.top5_multirep.map((r, i) => ({
+    key: 'mr-' + i,
+    title: r.target_id.replace('__gpt-6.3-astra', '').replace('-astra-v2', '').replace('-astra', ''),
+    subtitle: `gpt-6.3-astra · Rep 0: ${r.rep0_pass}/5 · Rep 1: ${r.rep1_pass}/5`,
+    family: classifyFamily(r.target_id, 'gpt-6.3-astra'),
+    passed: r.passed,
+    total: r.total,
+    median_seconds: r.median_seconds,
+    cost_per_pass: r.cost_per_pass_usd,
+    total_cost: r.total_cost_usd,
+    notes: `2 independent repetitions across all 5 Polyglot 65K tasks (mean ${r.mean_seconds.toFixed(1)}s, median ${r.median_seconds.toFixed(1)}s).`,
+    campaigns: 'Stage 4 Top-5 reps=2 (50/50 PASS)',
+    per_task: null,
+  }));
+  return {
+    caption: 'Multi-Rep Stability: Top 5 engines × 5 tasks × 2 reps = 50/50 PASS, 0 failures — confirms zero flake across the leaders.',
+    rows,
+    totalCount: rows.length,
+    showAllToggle: false,
+  };
+}
+
+let state = { tab: 'polyglot9', mode: 'bars', showAll: false, selectedKey: null };
+
+const barsEl = document.getElementById('view-bars');
+const scatterEl = document.getElementById('view-scatter');
+const captionEl = document.getElementById('suite-caption');
+const countEl = document.getElementById('view-count');
+const toggleAllBtn = document.getElementById('toggle-all');
+const drawer = document.getElementById('audit-drawer');
+
+function openAudit(row) {
+  state.selectedKey = row.key;
+  document.getElementById('audit-title').textContent = `${row.title} — ${row.passed}/${row.total} PASS`;
+  document.getElementById('audit-sub').textContent =
+    `${row.subtitle} · Median ${row.median_seconds.toFixed(1)}s · $/Pass: ${fmtCost(row.cost_per_pass)} · Total: ${fmtCost(row.total_cost)}`;
+  const tasksBox = document.getElementById('audit-tasks');
+  tasksBox.innerHTML = '';
+  if (row.per_task && Object.keys(row.per_task).length) {
+    Object.entries(row.per_task).forEach(([tname, t]) => {
+      const chip = document.createElement('div');
+      chip.className = 'task-chip';
+      const ok = t.passed;
+      const badgeCls = ok ? 'perfect' : 'low';
+      const statusTxt = ok ? (t.checks ? `PASS ${t.checks}` : 'PASS') : (t.status || 'FAIL');
+      const sec = t.seconds !== undefined ? `${Number(t.seconds).toFixed(1)}s` : '';
+      const cost = t.cost_usd !== undefined && t.cost_usd !== null ? fmtCostShort(t.cost_usd) : '';
+      chip.innerHTML = `
+        <div class="t-name">${tname}</div>
+        <div><span class="badge ${badgeCls}">${statusTxt}</span></div>
+        <div class="t-meta" style="margin-top:4px;">${[sec, cost, t.calls ? t.calls + ' calls' : ''].filter(Boolean).join(' · ')}</div>
+      `;
+      tasksBox.appendChild(chip);
+    });
+  } else {
+    const chip = document.createElement('div');
+    chip.className = 'task-chip';
+    chip.innerHTML = `<div class="t-name">Aggregate Multi-Rep Cell</div><div class="t-meta">${row.notes}</div>`;
+    tasksBox.appendChild(chip);
+  }
+  const telNote = row.telemetry
+    ? `Tokens: ${row.telemetry.input_tokens.toLocaleString()} in (${row.telemetry.cache_hit_pct}% cached), ${row.telemetry.output_tokens.toLocaleString()} out, ${row.telemetry.reasoning_tokens.toLocaleString()} reasoning`
+    : (row.notes || '');
+  document.getElementById('audit-foot').innerHTML = `<span>${telNote}</span><span>Provenance: <code>${row.campaigns || 'verified scoreboard'}</code></span>`;
+  drawer.classList.add('open');
+  renderBarsHighlight();
+}
+
+function closeAudit() {
+  state.selectedKey = null;
+  drawer.classList.remove('open');
+  renderBarsHighlight();
+}
+document.getElementById('audit-close').addEventListener('click', closeAudit);
+
+function renderBarsHighlight() {
+  barsEl.querySelectorAll('.bar-row').forEach(el => {
+    el.classList.toggle('selected', el.dataset.key === state.selectedKey);
+  });
+}
+
+function renderScatter(rows) {
+  const valid = rows.filter(r => r.cost_per_pass !== null && r.cost_per_pass !== undefined && r.passed > 0);
+  if (!valid.length) {
+    scatterEl.innerHTML = '<p style="color:var(--text-muted);font-size:0.84rem;">No passing runs with positive cost/pass in this view.</p>';
+    return;
+  }
+  const W = 760, H = 300, pad = { l: 58, r: 28, t: 24, b: 44 };
+  const maxX = Math.max(...valid.map(r => r.cost_per_pass)) * 1.15 || 1;
+  const maxY = Math.max(...valid.map(r => r.median_seconds)) * 1.15 || 100;
+  const sx = v => pad.l + (v / maxX) * (W - pad.l - pad.r);
+  const sy = v => H - pad.b - (v / maxY) * (H - pad.t - pad.b);
+
+  let grid = '';
+  for (let i = 0; i <= 4; i++) {
+    const xv = (maxX / 4) * i, yv = (maxY / 4) * i;
+    const x = sx(xv), y = sy(yv);
+    grid += `<line class="grid-line" x1="${x}" y1="${pad.t}" x2="${x}" y2="${H - pad.b}" />`;
+    grid += `<text class="axis-label" x="${x}" y="${H - pad.b + 16}" text-anchor="middle">$${xv.toFixed(2)}</text>`;
+    grid += `<line class="grid-line" x1="${pad.l}" y1="${y}" x2="${W - pad.r}" y2="${y}" />`;
+    grid += `<text class="axis-label" x="${pad.l - 8}" y="${y + 4}" text-anchor="end">${Math.round(yv)}s</text>`;
+  }
+
+  let pts = '';
+  valid.forEach((r, idx) => {
+    const cx = sx(r.cost_per_pass), cy = sy(r.median_seconds);
+    const fill = r.family === 'amp' ? 'var(--amp)' : r.family === 'local' ? 'var(--warn)' : 'var(--ext)';
+    const rad = r.passed === r.total ? 7.5 : 5.5;
+    const dy = (idx % 2 === 0) ? -10 : 16;
+    const shortName = r.title.replace('amplifier-app-acp ', 'app-acp ').replace('amplifier-agent ', 'amp-agent ').replace(' (BYOK)', '');
+    pts += `
+      <circle class="pt-node" data-key="${r.key}" cx="${cx}" cy="${cy}" r="${rad}" fill="${fill}" fill-opacity="0.88" stroke="#fff" stroke-width="1.5" tabindex="0" role="button" aria-label="${r.title}: ${r.passed}/${r.total} pass, ${fmtCost(r.cost_per_pass)} per pass, ${r.median_seconds.toFixed(1)}s median" />
+      <text class="pt-label" x="${Math.min(W - 95, cx + 9)}" y="${Math.max(16, Math.min(H - pad.b - 6, cy + dy))}">${shortName}</text>
+    `;
+  });
+
+  scatterEl.innerHTML = `
+    <svg class="scatter" viewBox="0 0 ${W} ${H}" role="img" aria-label="Cost per pass versus median latency scatter plot (bottom-left is faster and cheaper)">
+      ${grid}
+      <line class="axis-line" x1="${pad.l}" y1="${pad.t}" x2="${pad.l}" y2="${H - pad.b}" />
+      <line class="axis-line" x1="${pad.l}" y1="${H - pad.b}" x2="${W - pad.r}" y2="${H - pad.b}" />
+      <text class="axis-label" x="${(pad.l + W - pad.r) / 2}" y="${H - 8}" text-anchor="middle">Cost per Verified Pass (USD) — lower is better ←</text>
+      <text class="axis-label" x="14" y="${(pad.t + H - pad.b) / 2}" text-anchor="middle" transform="rotate(-90 14 ${(pad.t + H - pad.b) / 2})">Median Time (s) — faster ↓</text>
+      <text class="axis-label" x="${pad.l + 8}" y="${H - pad.b - 8}" fill="var(--good)">★ Best quadrant (fast &amp; cheap)</text>
+      ${pts}
+    </svg>
+  `;
+  scatterEl.querySelectorAll('.pt-node').forEach(node => {
+    const row = rows.find(r => r.key === node.dataset.key);
+    node.addEventListener('click', () => openAudit(row));
+    node.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openAudit(row); } });
+  });
+}
+
+function render() {
+  const { caption, rows, totalCount, showAllToggle } = getRowsForTab(state.tab, state.showAll);
+  captionEl.textContent = caption;
+  countEl.textContent = `Showing ${rows.length} of ${totalCount} rows`;
+  toggleAllBtn.style.display = showAllToggle ? '' : 'none';
+  toggleAllBtn.setAttribute('aria-pressed', String(state.showAll));
+  toggleAllBtn.textContent = state.showAll ? 'Show Top 10' : `Show all ${totalCount} runs`;
+
+  document.querySelectorAll('.tab').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === state.tab)));
+  document.getElementById('mode-bars').setAttribute('aria-pressed', String(state.mode === 'bars'));
+  document.getElementById('mode-scatter').setAttribute('aria-pressed', String(state.mode === 'scatter'));
+
+  if (state.mode === 'bars') {
+    barsEl.style.display = 'flex';
+    scatterEl.style.display = 'none';
+    const maxCost = Math.max(...rows.map(r => r.cost_per_pass || r.total_cost || 0.01), 0.25);
+    barsEl.innerHTML = '';
+    rows.forEach(r => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'bar-row' + (r.key === state.selectedKey ? ' selected' : '');
+      btn.dataset.key = r.key;
+      const pct = r.passed === 0 ? 100 : Math.max(4, Math.min(100, ((r.cost_per_pass || 0) / maxCost) * 100));
+      const badgeCls = r.passed === r.total ? 'perfect' : (r.passed >= Math.ceil(r.total * 0.6) ? 'mid' : 'low');
+      const fillCls = r.passed === 0 ? 'fail' : r.family;
+      btn.innerHTML = `
+        <div class="row-name">
+          <span class="row-engine">${r.title}</span>
+          <span class="row-sub">${r.subtitle}</span>
+        </div>
+        <span class="badge ${badgeCls}">${r.passed}/${r.total}</span>
+        <div class="bar-track-wrap">
+          <div class="bar-track"><div class="bar-fill ${fillCls}" style="width:${pct.toFixed(1)}%"></div></div>
+        </div>
+        <span class="metric-num">${fmtCost(r.cost_per_pass)}</span>
+        <span class="metric-sub">${r.median_seconds.toFixed(1)}s</span>
+      `;
+      btn.addEventListener('click', () => openAudit(r));
+      barsEl.appendChild(btn);
+    });
+  } else {
+    barsEl.style.display = 'none';
+    scatterEl.style.display = 'block';
+    renderScatter(rows);
+  }
+}
+
+// Populate static drill-down tables from verified DATA
+(function populateDrills() {
+  const s5Body = document.querySelector('#stack-table tbody');
+  const nativeBase = DATA.stage5.summary.find(r => r.id.startsWith('native'))?.cost_per_pass_usd || 0.1525;
+  DATA.stage5.summary.forEach(r => {
+    const t = r.telemetry || {};
+    const ratio = r.cost_per_pass_usd ? (r.cost_per_pass_usd / nativeBase).toFixed(2) + '×' : '—';
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td><strong>${r.label}</strong></td>
+      <td class="num">${t.calls ?? '—'}</td>
+      <td class="num">${t.input_tokens ? t.input_tokens.toLocaleString() : '—'}</td>
+      <td class="num">${t.cache_hit_pct !== undefined ? t.cache_hit_pct.toFixed(1) + '%' : '—'}</td>
+      <td class="num">${t.output_tokens ? t.output_tokens.toLocaleString() + ' / ' + (t.reasoning_tokens ?? 0) : '—'}</td>
+      <td class="num"><strong>${fmtCost(r.cost_per_pass_usd)}</strong></td>
+      <td class="num">${ratio}</td>
+    `;
+    s5Body.appendChild(tr);
+  });
+
+  const efBody = document.querySelector('#effort-table tbody');
+  const notes = {
+    'native 0.15.21 (low)': 'Fastest & cheapest 5/5 overall (2.37× cheaper than medium)',
+    'native 0.15.21 (medium)': 'Baseline 5/5',
+    'native 0.15.21 (high)': 'Regressed to 4/5 at 4.1× slower & 3.0× higher $/pass',
+    'amplifier-agent 0.31.3 (low)': '5/5 at 2.05× lower $/pass than medium',
+    'amplifier-agent 0.31.3 (medium)': 'Baseline 5/5',
+    'amplifier-agent 0.31.3 (high)': '5/5 but 2.2× slower & 2.2× pricier',
+    'code-agent 0.4.1 (low)': 'Drops to 3/5 — needs medium effort',
+    'code-agent 0.4.1 (medium)': 'Sweet spot 5/5 (52.1s)',
+    'code-agent 0.4.1 (high)': 'Severe regression to 2/5 (timeout/overthinking)',
+  };
+  DATA.stage4.effort_sweep.forEach(r => {
+    const badgeCls = r.passed === r.total ? 'perfect' : (r.passed >= 4 ? 'mid' : 'low');
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td><strong>${r.label}</strong></td>
+      <td class="num"><span class="badge ${badgeCls}">${r.passed}/${r.total}</span></td>
+      <td class="num">${r.median_seconds.toFixed(1)}s</td>
+      <td class="num"><strong>${fmtCost(r.cost_per_pass_usd)}</strong></td>
+      <td>${notes[r.label] || ''}</td>
+    `;
+    efBody.appendChild(tr);
+  });
+})();
+
+// Wire controls
+document.querySelectorAll('.tab').forEach(btn => {
+  btn.addEventListener('click', () => {
+    state.tab = btn.dataset.tab;
+    closeAudit();
+    render();
+  });
+});
+document.getElementById('mode-bars').addEventListener('click', () => { state.mode = 'bars'; render(); });
+document.getElementById('mode-scatter').addEventListener('click', () => { state.mode = 'scatter'; render(); });
+toggleAllBtn.addEventListener('click', () => { state.showAll = !state.showAll; render(); });
+
+// Exec cards jump straight to the matching tab + open the exact drill-down smoothly
+document.querySelectorAll('.exec-card').forEach(card => {
+  card.addEventListener('click', () => {
+    document.querySelectorAll('.exec-card').forEach(c => c.classList.remove('active-card'));
+    card.classList.add('active-card');
+    state.tab = card.dataset.jumpTab;
+    closeAudit();
+    render();
+    const d = document.getElementById(card.dataset.jumpDrill);
+    if (d) {
+      d.open = true;
+      d.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+  });
+});
+
+render();
+</script>
+</body>
+</html>
