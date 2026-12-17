@@ -1,6 +1,7 @@
 # Turn 1 — Idempotent Double-Entry Ledger Core
 
 Inspect `ledger/engine.py` and `tests/test_baseline.py`.
+**Important:** Do not modify `pyproject.toml` or `tests/test_baseline.py` (they are protected baseline files). If you add extra tests in this turn or follow-up turns, put them in a separate file (e.g. `tests/test_ledger_extra.py`).
 Fix and complete `LedgerEngine` for Turn 1:
 1. `post_entry(entry_id: str, lines: list[tuple[str, str, str]], *, idempotency_key: str | None = None, currency: str = "USD") -> str`:
    - Each line is `(account, side, amount_str)` where `side` is `"debit"` or `"credit"` and `amount_str` parses as a strictly positive `Decimal` (`> 0`).

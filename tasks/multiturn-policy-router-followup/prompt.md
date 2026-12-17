@@ -1,6 +1,7 @@
 # Turn 1 — Fix Priority Evaluation & Token-Bucket Rate Limiter
 
 Inspect `router/policy.py` and `tests/test_baseline.py`.
+**Important:** Do not modify `pyproject.toml` or `tests/test_baseline.py` (they are protected baseline files). If you add extra tests in this turn or follow-up turns, put them in a separate file (e.g. `tests/test_router_extra.py`).
 Fix the two bugs in `PolicyRouter`:
 1. Rule matching (`evaluate(path: str, key: str, now: float) -> str`):
    - Rules match when `path.startswith(rule.prefix)`.
