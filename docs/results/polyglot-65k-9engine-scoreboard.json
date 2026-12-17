@@ -1,0 +1,1677 @@
+{
+  "schema_version": 1,
+  "title": "Polyglot 65K \u2014 9-Engine Consolidated Scoreboard (Stages 1 & 2)",
+  "date": "2026-12-16",
+  "suite": "polyglot-65k",
+  "tasks": [
+    "rust-mvcc-kv-transactions",
+    "ts-reactive-spreadsheet-engine",
+    "c-btree-pager-storage",
+    "rust-bytecode-vm-gc",
+    "py-distributed-raft-sim"
+  ],
+  "pricing_table_version": "2026-12-default-v3",
+  "engines_count": 9,
+  "leaderboard": [
+    {
+      "engine": "opencode 1.19.6",
+      "provider": "openai",
+      "model": "gpt-6.3-astra",
+      "effort": "default",
+      "passed": 5,
+      "total": 5,
+      "median_seconds": 50.0,
+      "total_cost_usd": 1.2985,
+      "cost_per_pass_usd": 0.2597,
+      "notes": "420s timeout; baked offline models.json",
+      "source_campaigns": [
+        "camp-85f1dd3ca1c0",
+        "camp-af084fa8d9c8"
+      ],
+      "per_task": {
+        "rust-mvcc": {
+          "attempt_id": "att-75c18ce994434ec7",
+          "campaign_id": "camp-85f1dd3ca1c0",
+          "status": "pass",
+          "passed": true,
+          "seconds": 50.0,
+          "cost_usd": 0.229,
+          "checks": "15/15"
+        },
+        "ts-sheet": {
+          "attempt_id": "att-86d1b811ddb746c9",
+          "campaign_id": "camp-af084fa8d9c8",
+          "status": "pass",
+          "passed": true,
+          "seconds": 96.6,
+          "cost_usd": 0.3793,
+          "checks": "15/15"
+        },
+        "c-btree": {
+          "attempt_id": "att-0cd6e36fdefa4b5c",
+          "campaign_id": "camp-af084fa8d9c8",
+          "status": "pass",
+          "passed": true,
+          "seconds": 48.9,
+          "cost_usd": 0.219,
+          "checks": "15/15"
+        },
+        "rust-vm": {
+          "attempt_id": "att-9b2101cd38e54ec8",
+          "campaign_id": "camp-af084fa8d9c8",
+          "status": "pass",
+          "passed": true,
+          "seconds": 50.1,
+          "cost_usd": 0.2429,
+          "checks": "15/15"
+        },
+        "py-raft": {
+          "attempt_id": "att-36cd163912294dd2",
+          "campaign_id": "camp-af084fa8d9c8",
+          "status": "pass",
+          "passed": true,
+          "seconds": 45.3,
+          "cost_usd": 0.2283,
+          "checks": "15/15"
+        }
+      }
+    },
+    {
+      "engine": "native 0.15.21",
+      "provider": "",
+      "model": "gpt-6.3-astra",
+      "effort": "medium",
+      "passed": 5,
+      "total": 5,
+      "median_seconds": 74.5,
+      "total_cost_usd": 1.4956,
+      "cost_per_pass_usd": 0.2991,
+      "notes": "Prior 5-engine 65K baseline",
+      "source_campaigns": [
+        "camp-d19c887bbf5c"
+      ],
+      "per_task": {
+        "rust-mvcc-kv-transactions": {
+          "attempt_id": "att-e0d6f8e19fa4496f",
+          "campaign_id": "camp-d19c887bbf5c",
+          "passed": true,
+          "result_status": "settled",
+          "checks_passed": 15,
+          "checks_total": 15,
+          "active_seconds": 43.54,
+          "cost_usd": 0.1655,
+          "calls": 8,
+          "cleanup_status": "confirmed"
+        },
+        "ts-reactive-spreadsheet-engine": {
+          "attempt_id": "att-cbde7ecd51c34f2d",
+          "campaign_id": "camp-d19c887bbf5c",
+          "passed": true,
+          "result_status": "settled",
+          "checks_passed": 15,
+          "checks_total": 15,
+          "active_seconds": 81.26,
+          "cost_usd": 0.2809,
+          "calls": 10,
+          "cleanup_status": "confirmed"
+        },
+        "c-btree-pager-storage": {
+          "attempt_id": "att-fd71becc64674461",
+          "campaign_id": "camp-d19c887bbf5c",
+          "passed": true,
+          "result_status": "settled",
+          "checks_passed": 15,
+          "checks_total": 15,
+          "active_seconds": 67.65,
+          "cost_usd": 0.2633,
+          "calls": 10,
+          "cleanup_status": "confirmed"
+        },
+        "rust-bytecode-vm-gc": {
+          "attempt_id": "att-38fb567475794b96",
+          "campaign_id": "camp-d19c887bbf5c",
+          "passed": true,
+          "result_status": "settled",
+          "checks_passed": 15,
+          "checks_total": 15,
+          "active_seconds": 74.53,
+          "cost_usd": 0.3147,
+          "calls": 14,
+          "cleanup_status": "confirmed"
+        },
+        "py-distributed-raft-sim": {
+          "attempt_id": "att-c8324429d1534d1f",
+          "campaign_id": "camp-d19c887bbf5c",
+          "passed": true,
+          "result_status": "settled",
+          "checks_passed": 15,
+          "checks_total": 15,
+          "active_seconds": 125.74,
+          "cost_usd": 0.4711,
+          "calls": 24,
+          "cleanup_status": "confirmed"
+        }
+      }
+    },
+    {
+      "engine": "amplifier-agent 0.31.3",
+      "provider": "",
+      "model": "gpt-6.3-astra",
+      "effort": "medium",
+      "passed": 5,
+      "total": 5,
+      "median_seconds": 67.5,
+      "total_cost_usd": 1.5357,
+      "cost_per_pass_usd": 0.3071,
+      "notes": "Prior 5-engine 65K baseline",
+      "source_campaigns": [
+        "camp-37b312ded1ed"
+      ],
+      "per_task": {
+        "rust-mvcc-kv-transactions": {
+          "attempt_id": "att-bcb7a8cab97f44c7",
+          "campaign_id": "camp-37b312ded1ed",
+          "passed": true,
+          "result_status": "settled",
+          "checks_passed": 15,
+          "checks_total": 15,
+          "active_seconds": 57.26,
+          "cost_usd": 0.2591,
+          "calls": 8,
+          "cleanup_status": "confirmed"
+        },
+        "ts-reactive-spreadsheet-engine": {
+          "attempt_id": "att-98b20581857444ed",
+          "campaign_id": "camp-37b312ded1ed",
+          "passed": true,
+          "result_status": "settled",
+          "checks_passed": 15,
+          "checks_total": 15,
+          "active_seconds": 94.56,
+          "cost_usd": 0.4039,
+          "calls": 10,
+          "cleanup_status": "confirmed"
+        },
+        "c-btree-pager-storage": {
+          "attempt_id": "att-46d8a3aef8774a6d",
+          "campaign_id": "camp-37b312ded1ed",
+          "passed": true,
+          "result_status": "settled",
+          "checks_passed": 15,
+          "checks_total": 15,
+          "active_seconds": 62.19,
+          "cost_usd": 0.2782,
+          "calls": 10,
+          "cleanup_status": "confirmed"
+        },
+        "rust-bytecode-vm-gc": {
+          "attempt_id": "att-487fede84c6a451b",
+          "campaign_id": "camp-37b312ded1ed",
+          "passed": true,
+          "result_status": "settled",
+          "checks_passed": 15,
+          "checks_total": 15,
+          "active_seconds": 69.62,
+          "cost_usd": 0.3072,
+          "calls": 10,
+          "cleanup_status": "confirmed"
+        },
+        "py-distributed-raft-sim": {
+          "attempt_id": "att-963f77acad084caa",
+          "campaign_id": "camp-37b312ded1ed",
+          "passed": true,
+          "result_status": "settled",
+          "checks_passed": 15,
+          "checks_total": 15,
+          "active_seconds": 67.46,
+          "cost_usd": 0.2873,
+          "calls": 9,
+          "cleanup_status": "confirmed"
+        }
+      }
+    },
+    {
+      "engine": "copilot 1.0.128 (BYOK)",
+      "provider": "openai",
+      "model": "gpt-6.3-astra",
+      "effort": "default",
+      "passed": 5,
+      "total": 5,
+      "median_seconds": 64.2,
+      "total_cost_usd": 1.9651,
+      "cost_per_pass_usd": 0.393,
+      "notes": "600s timeout; COPILOT_OFFLINE=true BYOK",
+      "source_campaigns": [
+        "camp-bc339626303c",
+        "camp-37cc58e20fee"
+      ],
+      "per_task": {
+        "rust-mvcc": {
+          "attempt_id": "att-7be0596a604947b8",
+          "campaign_id": "camp-bc339626303c",
+          "status": "pass",
+          "passed": true,
+          "seconds": 63.2,
+          "cost_usd": 0.2835,
+          "checks": "15/15"
+        },
+        "ts-sheet": {
+          "attempt_id": "att-38b3fa71097a486c",
+          "campaign_id": "camp-37cc58e20fee",
+          "status": "pass",
+          "passed": true,
+          "seconds": 114.7,
+          "cost_usd": 0.4444,
+          "checks": "15/15"
+        },
+        "c-btree": {
+          "attempt_id": "att-9926d97b07e34b17",
+          "campaign_id": "camp-37cc58e20fee",
+          "status": "pass",
+          "passed": true,
+          "seconds": 64.2,
+          "cost_usd": 0.2958,
+          "checks": "15/15"
+        },
+        "rust-vm": {
+          "attempt_id": "att-5100593716604246",
+          "campaign_id": "camp-37cc58e20fee",
+          "status": "pass",
+          "passed": true,
+          "seconds": 57.0,
+          "cost_usd": 0.2945,
+          "checks": "15/15"
+        },
+        "py-raft": {
+          "attempt_id": "att-4305404ef09a4dd1",
+          "campaign_id": "camp-37cc58e20fee",
+          "status": "pass",
+          "passed": true,
+          "seconds": 168.1,
+          "cost_usd": 0.6469,
+          "checks": "15/15"
+        }
+      }
+    },
+    {
+      "engine": "code-agent 0.4.1",
+      "provider": "",
+      "model": "gpt-6.3-astra",
+      "effort": "medium",
+      "passed": 5,
+      "total": 5,
+      "median_seconds": 52.1,
+      "total_cost_usd": 2.1855,
+      "cost_per_pass_usd": 0.4371,
+      "notes": "Prior 5-engine 65K baseline",
+      "source_campaigns": [
+        "camp-7da690eba452"
+      ],
+      "per_task": {
+        "rust-mvcc-kv-transactions": {
+          "attempt_id": "att-1ad6c5c8a75b4801",
+          "campaign_id": "camp-7da690eba452",
+          "passed": true,
+          "result_status": "settled",
+          "checks_passed": 15,
+          "checks_total": 15,
+          "active_seconds": 51.2,
+          "cost_usd": 0.258,
+          "calls": 6,
+          "cleanup_status": "confirmed"
+        },
+        "ts-reactive-spreadsheet-engine": {
+          "attempt_id": "att-2a6f88913c934055",
+          "campaign_id": "camp-7da690eba452",
+          "passed": true,
+          "result_status": "settled",
+          "checks_passed": 15,
+          "checks_total": 15,
+          "active_seconds": 433.87,
+          "cost_usd": 0.9478,
+          "calls": 7,
+          "cleanup_status": "confirmed"
+        },
+        "c-btree-pager-storage": {
+          "attempt_id": "att-f512b720f45f4f7a",
+          "campaign_id": "camp-7da690eba452",
+          "passed": true,
+          "result_status": "settled",
+          "checks_passed": 15,
+          "checks_total": 15,
+          "active_seconds": 52.13,
+          "cost_usd": 0.2753,
+          "calls": 6,
+          "cleanup_status": "confirmed"
+        },
+        "rust-bytecode-vm-gc": {
+          "attempt_id": "att-40828038de194214",
+          "campaign_id": "camp-7da690eba452",
+          "passed": true,
+          "result_status": "settled",
+          "checks_passed": 15,
+          "checks_total": 15,
+          "active_seconds": 48.01,
+          "cost_usd": 0.2927,
+          "calls": 6,
+          "cleanup_status": "confirmed"
+        },
+        "py-distributed-raft-sim": {
+          "attempt_id": "att-2f6f1cd2a22c4d91",
+          "campaign_id": "camp-7da690eba452",
+          "passed": true,
+          "result_status": "settled",
+          "checks_passed": 15,
+          "checks_total": 15,
+          "active_seconds": 80.59,
+          "cost_usd": 0.4117,
+          "calls": 13,
+          "cleanup_status": "confirmed"
+        }
+      }
+    },
+    {
+      "engine": "amplifier-agent 0.31.3",
+      "provider": "",
+      "model": "gemini-4-neon",
+      "effort": "medium",
+      "passed": 5,
+      "total": 5,
+      "median_seconds": 224.1,
+      "total_cost_usd": 3.3979,
+      "cost_per_pass_usd": 0.6796,
+      "notes": "Prior 5-engine 65K baseline",
+      "source_campaigns": [
+        "camp-37b312ded1ed"
+      ],
+      "per_task": {
+        "rust-mvcc-kv-transactions": {
+          "attempt_id": "att-d0ef027004664ab4",
+          "campaign_id": "camp-37b312ded1ed",
+          "passed": true,
+          "result_status": "settled",
+          "checks_passed": 15,
+          "checks_total": 15,
+          "active_seconds": 210.12,
+          "cost_usd": 0.4722,
+          "calls": 9,
+          "cleanup_status": "confirmed"
+        },
+        "ts-reactive-spreadsheet-engine": {
+          "attempt_id": "att-3776ece365e347cb",
+          "campaign_id": "camp-37b312ded1ed",
+          "passed": true,
+          "result_status": "settled",
+          "checks_passed": 15,
+          "checks_total": 15,
+          "active_seconds": 411.56,
+          "cost_usd": 1.054,
+          "calls": 13,
+          "cleanup_status": "confirmed"
+        },
+        "c-btree-pager-storage": {
+          "attempt_id": "att-86e32aa5d0d349b3",
+          "campaign_id": "camp-37b312ded1ed",
+          "passed": true,
+          "result_status": "settled",
+          "checks_passed": 15,
+          "checks_total": 15,
+          "active_seconds": 224.12,
+          "cost_usd": 0.6512,
+          "calls": 12,
+          "cleanup_status": "confirmed"
+        },
+        "rust-bytecode-vm-gc": {
+          "attempt_id": "att-b91615b6d50949be",
+          "campaign_id": "camp-37b312ded1ed",
+          "passed": true,
+          "result_status": "settled",
+          "checks_passed": 15,
+          "checks_total": 15,
+          "active_seconds": 210.17,
+          "cost_usd": 0.5377,
+          "calls": 12,
+          "cleanup_status": "confirmed"
+        },
+        "py-distributed-raft-sim": {
+          "attempt_id": "att-98899c33c4384b8d",
+          "campaign_id": "camp-37b312ded1ed",
+          "passed": true,
+          "result_status": "settled",
+          "checks_passed": 15,
+          "checks_total": 15,
+          "active_seconds": 283.26,
+          "cost_usd": 0.6828,
+          "calls": 12,
+          "cleanup_status": "confirmed"
+        }
+      }
+    },
+    {
+      "engine": "native 0.15.21",
+      "provider": "",
+      "model": "gemini-4-neon",
+      "effort": "medium",
+      "passed": 5,
+      "total": 5,
+      "median_seconds": 268.4,
+      "total_cost_usd": 3.7272,
+      "cost_per_pass_usd": 0.7454,
+      "notes": "Prior 5-engine 65K baseline",
+      "source_campaigns": [
+        "camp-d19c887bbf5c"
+      ],
+      "per_task": {
+        "rust-mvcc-kv-transactions": {
+          "attempt_id": "att-ab8ff17fefc64cfb",
+          "campaign_id": "camp-d19c887bbf5c",
+          "passed": true,
+          "result_status": "settled",
+          "checks_passed": 15,
+          "checks_total": 15,
+          "active_seconds": 262.98,
+          "cost_usd": 0.7025,
+          "calls": 15,
+          "cleanup_status": "confirmed"
+        },
+        "ts-reactive-spreadsheet-engine": {
+          "attempt_id": "att-78add40d76104736",
+          "campaign_id": "camp-d19c887bbf5c",
+          "passed": true,
+          "result_status": "settled",
+          "checks_passed": 15,
+          "checks_total": 15,
+          "active_seconds": 364.08,
+          "cost_usd": 0.9138,
+          "calls": 15,
+          "cleanup_status": "confirmed"
+        },
+        "c-btree-pager-storage": {
+          "attempt_id": "att-5cb56fc05df54c12",
+          "campaign_id": "camp-d19c887bbf5c",
+          "passed": true,
+          "result_status": "settled",
+          "checks_passed": 15,
+          "checks_total": 15,
+          "active_seconds": 314.46,
+          "cost_usd": 0.7996,
+          "calls": 11,
+          "cleanup_status": "confirmed"
+        },
+        "rust-bytecode-vm-gc": {
+          "attempt_id": "att-4caf829c137a471c",
+          "campaign_id": "camp-d19c887bbf5c",
+          "passed": true,
+          "result_status": "settled",
+          "checks_passed": 15,
+          "checks_total": 15,
+          "active_seconds": 209.91,
+          "cost_usd": 0.5726,
+          "calls": 13,
+          "cleanup_status": "confirmed"
+        },
+        "py-distributed-raft-sim": {
+          "attempt_id": "att-d6776a59a98c4860",
+          "campaign_id": "camp-d19c887bbf5c",
+          "passed": true,
+          "result_status": "settled",
+          "checks_passed": 15,
+          "checks_total": 15,
+          "active_seconds": 268.39,
+          "cost_usd": 0.7387,
+          "calls": 13,
+          "cleanup_status": "confirmed"
+        }
+      }
+    },
+    {
+      "engine": "amplifier-app-acp 0.1.7",
+      "provider": "openai",
+      "model": "gpt-6.3-astra",
+      "effort": "medium",
+      "passed": 4,
+      "total": 5,
+      "median_seconds": 91.9,
+      "total_cost_usd": 1.531,
+      "cost_per_pass_usd": 0.3827,
+      "notes": "420s timeout; py-raft reproducible 2.2s infra_error",
+      "source_campaigns": [
+        "camp-4f502fc59a29",
+        "camp-af084fa8d9c8",
+        "camp-736118d78e00"
+      ],
+      "per_task": {
+        "rust-mvcc": {
+          "attempt_id": "att-9c4cb0e1401a404c",
+          "campaign_id": "camp-4f502fc59a29",
+          "status": "pass",
+          "passed": true,
+          "seconds": 71.2,
+          "cost_usd": 0.2796,
+          "checks": "15/15"
+        },
+        "ts-sheet": {
+          "attempt_id": "att-9036481146a84698",
+          "campaign_id": "camp-af084fa8d9c8",
+          "status": "pass",
+          "passed": true,
+          "seconds": 109.4,
+          "cost_usd": 0.3826,
+          "checks": "15/15"
+        },
+        "c-btree": {
+          "attempt_id": "att-9290d7df429f4d50",
+          "campaign_id": "camp-af084fa8d9c8",
+          "status": "pass",
+          "passed": true,
+          "seconds": 74.4,
+          "cost_usd": 0.3228,
+          "checks": "15/15"
+        },
+        "rust-vm": {
+          "attempt_id": "att-c8b607b370d74a72",
+          "campaign_id": "camp-af084fa8d9c8",
+          "status": "pass",
+          "passed": true,
+          "seconds": 132.0,
+          "cost_usd": 0.546,
+          "checks": "15/15"
+        },
+        "py-raft": {
+          "attempt_id": "att-d5fb040b1942486c",
+          "campaign_id": "camp-736118d78e00",
+          "status": "infra_error",
+          "passed": false,
+          "seconds": 2.2,
+          "cost_usd": 0.0,
+          "checks": "-"
+        }
+      }
+    },
+    {
+      "engine": "codex-acp 0.178.0",
+      "provider": "",
+      "model": "gpt-6.3-astra",
+      "effort": "medium",
+      "passed": 4,
+      "total": 5,
+      "median_seconds": 78.1,
+      "total_cost_usd": 1.9566,
+      "cost_per_pass_usd": 0.4892,
+      "notes": "Prior 5-engine 65K baseline",
+      "source_campaigns": [
+        "camp-6b748541119e"
+      ],
+      "per_task": {
+        "rust-mvcc-kv-transactions": {
+          "attempt_id": "att-86c6f88f524c4aaf",
+          "campaign_id": "camp-6b748541119e",
+          "passed": true,
+          "result_status": "settled",
+          "checks_passed": 15,
+          "checks_total": 15,
+          "active_seconds": 64.53,
+          "cost_usd": 0.2748,
+          "calls": 10,
+          "cleanup_status": "confirmed"
+        },
+        "ts-reactive-spreadsheet-engine": {
+          "attempt_id": "att-61d1016b121d4045",
+          "campaign_id": "camp-6b748541119e",
+          "passed": true,
+          "result_status": "settled",
+          "checks_passed": 15,
+          "checks_total": 15,
+          "active_seconds": 119.47,
+          "cost_usd": 0.4068,
+          "calls": 13,
+          "cleanup_status": "confirmed"
+        },
+        "c-btree-pager-storage": {
+          "attempt_id": "att-dbd371db678c4fd8",
+          "campaign_id": "camp-6b748541119e",
+          "passed": true,
+          "result_status": "settled",
+          "checks_passed": 15,
+          "checks_total": 15,
+          "active_seconds": 75.61,
+          "cost_usd": 0.3453,
+          "calls": 13,
+          "cleanup_status": "confirmed"
+        },
+        "rust-bytecode-vm-gc": {
+          "attempt_id": "att-e45c51f25cba438d",
+          "campaign_id": "camp-6b748541119e",
+          "passed": false,
+          "result_status": "settled",
+          "checks_passed": 14,
+          "checks_total": 15,
+          "active_seconds": 78.06,
+          "cost_usd": 0.3403,
+          "calls": 12,
+          "cleanup_status": "confirmed"
+        },
+        "py-distributed-raft-sim": {
+          "attempt_id": "att-e5a53cab47134d9a",
+          "campaign_id": "camp-6b748541119e",
+          "passed": true,
+          "result_status": "settled",
+          "checks_passed": 15,
+          "checks_total": 15,
+          "active_seconds": 158.46,
+          "cost_usd": 0.5894,
+          "calls": 25,
+          "cleanup_status": "confirmed"
+        }
+      }
+    },
+    {
+      "engine": "native 0.15.21",
+      "provider": "",
+      "model": "claude-fable-5-2",
+      "effort": "medium",
+      "passed": 4,
+      "total": 5,
+      "median_seconds": 271.6,
+      "total_cost_usd": 4.415,
+      "cost_per_pass_usd": 1.1037,
+      "notes": "Prior 5-engine 65K baseline",
+      "source_campaigns": [
+        "camp-d19c887bbf5c"
+      ],
+      "per_task": {
+        "rust-mvcc-kv-transactions": {
+          "attempt_id": "att-b8caf1d370c24d10",
+          "campaign_id": "camp-d19c887bbf5c",
+          "passed": true,
+          "result_status": "settled",
+          "checks_passed": 15,
+          "checks_total": 15,
+          "active_seconds": 104.11,
+          "cost_usd": 0.5229,
+          "calls": 6,
+          "cleanup_status": "confirmed"
+        },
+        "ts-reactive-spreadsheet-engine": {
+          "attempt_id": "att-3c89ec34f177402f",
+          "campaign_id": "camp-d19c887bbf5c",
+          "passed": true,
+          "result_status": "settled",
+          "checks_passed": 15,
+          "checks_total": 15,
+          "active_seconds": 318.33,
+          "cost_usd": 1.1862,
+          "calls": 7,
+          "cleanup_status": "confirmed"
+        },
+        "c-btree-pager-storage": {
+          "attempt_id": "att-b1358785b21c40dc",
+          "campaign_id": "camp-d19c887bbf5c",
+          "passed": true,
+          "result_status": "settled",
+          "checks_passed": 15,
+          "checks_total": 15,
+          "active_seconds": 145.97,
+          "cost_usd": 0.6164,
+          "calls": 8,
+          "cleanup_status": "confirmed"
+        },
+        "rust-bytecode-vm-gc": {
+          "attempt_id": "att-a11b0e8e32ff4933",
+          "campaign_id": "camp-d19c887bbf5c",
+          "passed": true,
+          "result_status": "settled",
+          "checks_passed": 15,
+          "checks_total": 15,
+          "active_seconds": 271.61,
+          "cost_usd": 1.1181,
+          "calls": 8,
+          "cleanup_status": "confirmed"
+        },
+        "py-distributed-raft-sim": {
+          "attempt_id": "att-a06925c80eea4b7b",
+          "campaign_id": "camp-d19c887bbf5c",
+          "passed": null,
+          "result_status": "unknown",
+          "checks_passed": null,
+          "checks_total": null,
+          "active_seconds": 600.39,
+          "cost_usd": 0.9714,
+          "calls": 10,
+          "cleanup_status": "confirmed"
+        }
+      }
+    },
+    {
+      "engine": "amplifier-agent 0.31.3",
+      "provider": "",
+      "model": "claude-opus-5-5",
+      "effort": "medium",
+      "passed": 4,
+      "total": 5,
+      "median_seconds": 181.9,
+      "total_cost_usd": 4.7668,
+      "cost_per_pass_usd": 1.1917,
+      "notes": "Prior 5-engine 65K baseline",
+      "source_campaigns": [
+        "camp-6b748541119e"
+      ],
+      "per_task": {
+        "rust-mvcc-kv-transactions": {
+          "attempt_id": "att-8ce0f5c3b03a42cb",
+          "campaign_id": "camp-6b748541119e",
+          "passed": true,
+          "result_status": "settled",
+          "checks_passed": 15,
+          "checks_total": 15,
+          "active_seconds": 69.91,
+          "cost_usd": 0.4549,
+          "calls": 6,
+          "cleanup_status": "confirmed"
+        },
+        "ts-reactive-spreadsheet-engine": {
+          "attempt_id": "att-6a0772993c074c03",
+          "campaign_id": "camp-6b748541119e",
+          "passed": true,
+          "result_status": "settled",
+          "checks_passed": 15,
+          "checks_total": 15,
+          "active_seconds": 325.91,
+          "cost_usd": 1.6571,
+          "calls": 19,
+          "cleanup_status": "confirmed"
+        },
+        "c-btree-pager-storage": {
+          "attempt_id": "att-1668c0a5569d43df",
+          "campaign_id": "camp-6b748541119e",
+          "passed": true,
+          "result_status": "settled",
+          "checks_passed": 15,
+          "checks_total": 15,
+          "active_seconds": 181.9,
+          "cost_usd": 0.7979,
+          "calls": 10,
+          "cleanup_status": "confirmed"
+        },
+        "rust-bytecode-vm-gc": {
+          "attempt_id": "att-b88b3709139a4418",
+          "campaign_id": "camp-6b748541119e",
+          "passed": false,
+          "result_status": "settled",
+          "checks_passed": 14,
+          "checks_total": 15,
+          "active_seconds": 163.17,
+          "cost_usd": 0.7936,
+          "calls": 9,
+          "cleanup_status": "confirmed"
+        },
+        "py-distributed-raft-sim": {
+          "attempt_id": "att-65a100c3da054530",
+          "campaign_id": "camp-6b748541119e",
+          "passed": true,
+          "result_status": "settled",
+          "checks_passed": 15,
+          "checks_total": 15,
+          "active_seconds": 326.79,
+          "cost_usd": 1.0634,
+          "calls": 14,
+          "cleanup_status": "confirmed"
+        }
+      }
+    },
+    {
+      "engine": "native 0.15.21",
+      "provider": "",
+      "model": "claude-opus-5-5",
+      "effort": "medium",
+      "passed": 4,
+      "total": 5,
+      "median_seconds": 171.2,
+      "total_cost_usd": 5.1042,
+      "cost_per_pass_usd": 1.2761,
+      "notes": "Prior 5-engine 65K baseline",
+      "source_campaigns": [
+        "camp-6b748541119e"
+      ],
+      "per_task": {
+        "rust-mvcc-kv-transactions": {
+          "attempt_id": "att-89b446eaadd74631",
+          "campaign_id": "camp-6b748541119e",
+          "passed": true,
+          "result_status": "settled",
+          "checks_passed": 15,
+          "checks_total": 15,
+          "active_seconds": 67.76,
+          "cost_usd": 0.378,
+          "calls": 6,
+          "cleanup_status": "confirmed"
+        },
+        "ts-reactive-spreadsheet-engine": {
+          "attempt_id": "att-bc2d388364aa4f79",
+          "campaign_id": "camp-6b748541119e",
+          "passed": true,
+          "result_status": "settled",
+          "checks_passed": 15,
+          "checks_total": 15,
+          "active_seconds": 262.25,
+          "cost_usd": 1.2497,
+          "calls": 14,
+          "cleanup_status": "confirmed"
+        },
+        "c-btree-pager-storage": {
+          "attempt_id": "att-bf5c966738984f23",
+          "campaign_id": "camp-6b748541119e",
+          "passed": true,
+          "result_status": "settled",
+          "checks_passed": 15,
+          "checks_total": 15,
+          "active_seconds": 171.18,
+          "cost_usd": 0.7639,
+          "calls": 10,
+          "cleanup_status": "confirmed"
+        },
+        "rust-bytecode-vm-gc": {
+          "attempt_id": "att-71e20dc1ec914d05",
+          "campaign_id": "camp-6b748541119e",
+          "passed": true,
+          "result_status": "settled",
+          "checks_passed": 15,
+          "checks_total": 15,
+          "active_seconds": 169.12,
+          "cost_usd": 0.7531,
+          "calls": 9,
+          "cleanup_status": "confirmed"
+        },
+        "py-distributed-raft-sim": {
+          "attempt_id": "att-222910e443a44794",
+          "campaign_id": "camp-6b748541119e",
+          "passed": null,
+          "result_status": "unknown",
+          "checks_passed": null,
+          "checks_total": null,
+          "active_seconds": 661.32,
+          "cost_usd": 1.9597,
+          "calls": 28,
+          "cleanup_status": "confirmed"
+        }
+      }
+    },
+    {
+      "engine": "claude-agent-acp 0.118.1",
+      "provider": "",
+      "model": "claude-opus-5-5",
+      "effort": "medium",
+      "passed": 4,
+      "total": 5,
+      "median_seconds": 262.1,
+      "total_cost_usd": 5.5669,
+      "cost_per_pass_usd": 1.3917,
+      "notes": "Prior 5-engine 65K baseline",
+      "source_campaigns": [
+        "camp-6b748541119e"
+      ],
+      "per_task": {
+        "rust-mvcc-kv-transactions": {
+          "attempt_id": "att-4733e1b576d74ad4",
+          "campaign_id": "camp-6b748541119e",
+          "passed": true,
+          "result_status": "settled",
+          "checks_passed": 15,
+          "checks_total": 15,
+          "active_seconds": 71.46,
+          "cost_usd": 0.5538,
+          "calls": 7,
+          "cleanup_status": "confirmed"
+        },
+        "ts-reactive-spreadsheet-engine": {
+          "attempt_id": "att-6b7f49bc61ad4c6b",
+          "campaign_id": "camp-6b748541119e",
+          "passed": true,
+          "result_status": "settled",
+          "checks_passed": 15,
+          "checks_total": 15,
+          "active_seconds": 291.61,
+          "cost_usd": 1.5324,
+          "calls": 13,
+          "cleanup_status": "confirmed"
+        },
+        "c-btree-pager-storage": {
+          "attempt_id": "att-4502ac83542d4ab9",
+          "campaign_id": "camp-6b748541119e",
+          "passed": true,
+          "result_status": "settled",
+          "checks_passed": 15,
+          "checks_total": 15,
+          "active_seconds": 262.12,
+          "cost_usd": 0.8655,
+          "calls": 9,
+          "cleanup_status": "confirmed"
+        },
+        "rust-bytecode-vm-gc": {
+          "attempt_id": "att-4a295bd533004e19",
+          "campaign_id": "camp-6b748541119e",
+          "passed": false,
+          "result_status": "settled",
+          "checks_passed": 14,
+          "checks_total": 15,
+          "active_seconds": 156.9,
+          "cost_usd": 0.8514,
+          "calls": 11,
+          "cleanup_status": "confirmed"
+        },
+        "py-distributed-raft-sim": {
+          "attempt_id": "att-fc2baaf31c1c47ac",
+          "campaign_id": "camp-6b748541119e",
+          "passed": true,
+          "result_status": "settled",
+          "checks_passed": 15,
+          "checks_total": 15,
+          "active_seconds": 492.35,
+          "cost_usd": 1.7638,
+          "calls": 20,
+          "cleanup_status": "confirmed"
+        }
+      }
+    },
+    {
+      "engine": "code-agent 0.4.1",
+      "provider": "",
+      "model": "claude-fable-5-2",
+      "effort": "medium",
+      "passed": 4,
+      "total": 5,
+      "median_seconds": 371.7,
+      "total_cost_usd": 8.9512,
+      "cost_per_pass_usd": 2.2378,
+      "notes": "Prior 5-engine 65K baseline",
+      "source_campaigns": [
+        "camp-7da690eba452"
+      ],
+      "per_task": {
+        "rust-mvcc-kv-transactions": {
+          "attempt_id": "att-0be74e2e5efa486e",
+          "campaign_id": "camp-7da690eba452",
+          "passed": true,
+          "result_status": "settled",
+          "checks_passed": 15,
+          "checks_total": 15,
+          "active_seconds": 131.63,
+          "cost_usd": 1.1438,
+          "calls": 6,
+          "cleanup_status": "confirmed"
+        },
+        "ts-reactive-spreadsheet-engine": {
+          "attempt_id": "att-d63d9b04cbab46df",
+          "campaign_id": "camp-7da690eba452",
+          "passed": true,
+          "result_status": "settled",
+          "checks_passed": 15,
+          "checks_total": 15,
+          "active_seconds": 512.34,
+          "cost_usd": 1.9224,
+          "calls": 6,
+          "cleanup_status": "confirmed"
+        },
+        "c-btree-pager-storage": {
+          "attempt_id": "att-ef2d70efac8a4681",
+          "campaign_id": "camp-7da690eba452",
+          "passed": true,
+          "result_status": "settled",
+          "checks_passed": 15,
+          "checks_total": 15,
+          "active_seconds": 315.39,
+          "cost_usd": 2.1091,
+          "calls": 11,
+          "cleanup_status": "confirmed"
+        },
+        "rust-bytecode-vm-gc": {
+          "attempt_id": "att-a3c003c594e64859",
+          "campaign_id": "camp-7da690eba452",
+          "passed": true,
+          "result_status": "settled",
+          "checks_passed": 15,
+          "checks_total": 15,
+          "active_seconds": 371.69,
+          "cost_usd": 2.2242,
+          "calls": 12,
+          "cleanup_status": "confirmed"
+        },
+        "py-distributed-raft-sim": {
+          "attempt_id": "att-0881896059d24b10",
+          "campaign_id": "camp-7da690eba452",
+          "passed": null,
+          "result_status": "unknown",
+          "checks_passed": null,
+          "checks_total": null,
+          "active_seconds": 600.75,
+          "cost_usd": 1.5517,
+          "calls": 9,
+          "cleanup_status": "confirmed"
+        }
+      }
+    },
+    {
+      "engine": "claude-agent-acp 0.118.1",
+      "provider": "",
+      "model": "claude-fable-5-2",
+      "effort": "medium",
+      "passed": 3,
+      "total": 5,
+      "median_seconds": 148.0,
+      "total_cost_usd": 3.8149,
+      "cost_per_pass_usd": 1.2716,
+      "notes": "Prior 5-engine 65K baseline",
+      "source_campaigns": [
+        "camp-d19c887bbf5c"
+      ],
+      "per_task": {
+        "rust-mvcc-kv-transactions": {
+          "attempt_id": "att-b3f1ae65a7fe40fe",
+          "campaign_id": "camp-d19c887bbf5c",
+          "passed": true,
+          "result_status": "settled",
+          "checks_passed": 15,
+          "checks_total": 15,
+          "active_seconds": 53.37,
+          "cost_usd": 0.4297,
+          "calls": 5,
+          "cleanup_status": "confirmed"
+        },
+        "ts-reactive-spreadsheet-engine": {
+          "attempt_id": "att-4ab0cbe2197f4bf2",
+          "campaign_id": "camp-d19c887bbf5c",
+          "passed": true,
+          "result_status": "settled",
+          "checks_passed": 15,
+          "checks_total": 15,
+          "active_seconds": 450.93,
+          "cost_usd": 1.4326,
+          "calls": 9,
+          "cleanup_status": "confirmed"
+        },
+        "c-btree-pager-storage": {
+          "attempt_id": "att-c363a4f734684e23",
+          "campaign_id": "camp-d19c887bbf5c",
+          "passed": false,
+          "result_status": "settled",
+          "checks_passed": 0,
+          "checks_total": 15,
+          "active_seconds": 147.99,
+          "cost_usd": 0.6324,
+          "calls": 6,
+          "cleanup_status": "confirmed"
+        },
+        "rust-bytecode-vm-gc": {
+          "attempt_id": "att-d7b92b5cdd834629",
+          "campaign_id": "camp-d19c887bbf5c",
+          "passed": true,
+          "result_status": "settled",
+          "checks_passed": 15,
+          "checks_total": 15,
+          "active_seconds": 147.05,
+          "cost_usd": 0.687,
+          "calls": 7,
+          "cleanup_status": "confirmed"
+        },
+        "py-distributed-raft-sim": {
+          "attempt_id": "att-86a8546b7ab4462e",
+          "campaign_id": "camp-d19c887bbf5c",
+          "passed": null,
+          "result_status": "unknown",
+          "checks_passed": null,
+          "checks_total": null,
+          "active_seconds": 600.56,
+          "cost_usd": 0.6332,
+          "calls": 5,
+          "cleanup_status": "confirmed"
+        }
+      }
+    },
+    {
+      "engine": "code-agent 0.4.1",
+      "provider": "",
+      "model": "gemini-4-neon",
+      "effort": "medium",
+      "passed": 3,
+      "total": 5,
+      "median_seconds": 319.8,
+      "total_cost_usd": 4.0918,
+      "cost_per_pass_usd": 1.3639,
+      "notes": "Prior 5-engine 65K baseline",
+      "source_campaigns": [
+        "camp-7da690eba452"
+      ],
+      "per_task": {
+        "rust-mvcc-kv-transactions": {
+          "attempt_id": "att-0eabeebb7572444c",
+          "campaign_id": "camp-7da690eba452",
+          "passed": true,
+          "result_status": "settled",
+          "checks_passed": 15,
+          "checks_total": 15,
+          "active_seconds": 235.13,
+          "cost_usd": 0.5669,
+          "calls": 9,
+          "cleanup_status": "confirmed"
+        },
+        "ts-reactive-spreadsheet-engine": {
+          "attempt_id": "att-050190270ce0488c",
+          "campaign_id": "camp-7da690eba452",
+          "passed": null,
+          "result_status": "unknown",
+          "checks_passed": null,
+          "checks_total": null,
+          "active_seconds": 600.7,
+          "cost_usd": 1.1553,
+          "calls": 8,
+          "cleanup_status": "confirmed"
+        },
+        "c-btree-pager-storage": {
+          "attempt_id": "att-dacd10ac49e04efe",
+          "campaign_id": "camp-7da690eba452",
+          "passed": false,
+          "result_status": "settled",
+          "checks_passed": 0,
+          "checks_total": 15,
+          "active_seconds": 319.79,
+          "cost_usd": 0.7431,
+          "calls": 10,
+          "cleanup_status": "confirmed"
+        },
+        "rust-bytecode-vm-gc": {
+          "attempt_id": "att-cb7140229e4e493d",
+          "campaign_id": "camp-7da690eba452",
+          "passed": true,
+          "result_status": "settled",
+          "checks_passed": 15,
+          "checks_total": 15,
+          "active_seconds": 319.25,
+          "cost_usd": 0.7161,
+          "calls": 12,
+          "cleanup_status": "confirmed"
+        },
+        "py-distributed-raft-sim": {
+          "attempt_id": "att-7eec671e4f7742ec",
+          "campaign_id": "camp-7da690eba452",
+          "passed": true,
+          "result_status": "settled",
+          "checks_passed": 15,
+          "checks_total": 15,
+          "active_seconds": 420.74,
+          "cost_usd": 0.9104,
+          "calls": 12,
+          "cleanup_status": "confirmed"
+        }
+      }
+    },
+    {
+      "engine": "amplifier-agent 0.31.3",
+      "provider": "",
+      "model": "claude-fable-5-2",
+      "effort": "medium",
+      "passed": 3,
+      "total": 5,
+      "median_seconds": 239.9,
+      "total_cost_usd": 4.3326,
+      "cost_per_pass_usd": 1.4442,
+      "notes": "Prior 5-engine 65K baseline",
+      "source_campaigns": [
+        "camp-37b312ded1ed"
+      ],
+      "per_task": {
+        "rust-mvcc-kv-transactions": {
+          "attempt_id": "att-c1cb173c2c4c49fb",
+          "campaign_id": "camp-37b312ded1ed",
+          "passed": true,
+          "result_status": "settled",
+          "checks_passed": 15,
+          "checks_total": 15,
+          "active_seconds": 73.07,
+          "cost_usd": 0.4023,
+          "calls": 4,
+          "cleanup_status": "confirmed"
+        },
+        "ts-reactive-spreadsheet-engine": {
+          "attempt_id": "att-963e27bc994d4cb1",
+          "campaign_id": "camp-37b312ded1ed",
+          "passed": true,
+          "result_status": "settled",
+          "checks_passed": 15,
+          "checks_total": 15,
+          "active_seconds": 234.71,
+          "cost_usd": 0.8858,
+          "calls": 5,
+          "cleanup_status": "confirmed"
+        },
+        "c-btree-pager-storage": {
+          "attempt_id": "att-31390086564c4c11",
+          "campaign_id": "camp-37b312ded1ed",
+          "passed": false,
+          "result_status": "settled",
+          "checks_passed": 0,
+          "checks_total": 15,
+          "active_seconds": 239.89,
+          "cost_usd": 0.9157,
+          "calls": 7,
+          "cleanup_status": "confirmed"
+        },
+        "rust-bytecode-vm-gc": {
+          "attempt_id": "att-e06402d812184b2f",
+          "campaign_id": "camp-37b312ded1ed",
+          "passed": true,
+          "result_status": "settled",
+          "checks_passed": 15,
+          "checks_total": 15,
+          "active_seconds": 251.22,
+          "cost_usd": 1.0636,
+          "calls": 10,
+          "cleanup_status": "confirmed"
+        },
+        "py-distributed-raft-sim": {
+          "attempt_id": "att-3d11bb06c9674231",
+          "campaign_id": "camp-37b312ded1ed",
+          "passed": null,
+          "result_status": "unknown",
+          "checks_passed": null,
+          "checks_total": null,
+          "active_seconds": 605.08,
+          "cost_usd": 1.0653,
+          "calls": 14,
+          "cleanup_status": "confirmed"
+        }
+      }
+    },
+    {
+      "engine": "native 0.15.21",
+      "provider": "openai-compatible (thinkstation)",
+      "model": "Qwen4-35B-A3B",
+      "effort": "default",
+      "passed": 1,
+      "total": 5,
+      "median_seconds": 492.8,
+      "total_cost_usd": 0.0,
+      "cost_per_pass_usd": 0.0,
+      "notes": "1200s timeout; local $0 via SSH tunnel",
+      "source_campaigns": [
+        "camp-22c0a2b4382e",
+        "camp-e53db5ca9289"
+      ],
+      "per_task": {
+        "rust-mvcc": {
+          "attempt_id": "att-aa41dc5c6d864702",
+          "campaign_id": "camp-22c0a2b4382e",
+          "status": "settled",
+          "passed": false,
+          "seconds": 105.2,
+          "cost_usd": 0.0,
+          "checks": "3/15"
+        },
+        "ts-sheet": {
+          "attempt_id": "att-7b96e3b9360f4fc4",
+          "campaign_id": "camp-e53db5ca9289",
+          "status": "settled",
+          "passed": false,
+          "seconds": 188.3,
+          "cost_usd": 0.0,
+          "checks": "2/15"
+        },
+        "c-btree": {
+          "attempt_id": "att-29395a417afa4d71",
+          "campaign_id": "camp-22c0a2b4382e",
+          "status": "settled",
+          "passed": false,
+          "seconds": 177.3,
+          "cost_usd": 0.0,
+          "checks": "3/15"
+        },
+        "rust-vm": {
+          "attempt_id": "att-37e6bfd25734499e",
+          "campaign_id": "camp-22c0a2b4382e",
+          "status": "settled",
+          "passed": false,
+          "seconds": 196.3,
+          "cost_usd": 0.0,
+          "checks": "1/15"
+        },
+        "py-raft": {
+          "attempt_id": "att-439d1eeed1a54013",
+          "campaign_id": "camp-e53db5ca9289",
+          "status": "pass",
+          "passed": true,
+          "seconds": 492.8,
+          "cost_usd": 0.0,
+          "checks": "15/15"
+        }
+      }
+    },
+    {
+      "engine": "gemini-cli 0.74.0",
+      "provider": "gemini",
+      "model": "gemini-4-neon",
+      "effort": "default",
+      "passed": 1,
+      "total": 5,
+      "median_seconds": 302.8,
+      "total_cost_usd": 3.5777,
+      "cost_per_pass_usd": 3.5777,
+      "notes": "420s timeout; 4 tasks timed out at 420s",
+      "source_campaigns": [
+        "camp-1a4234ba896d",
+        "camp-af084fa8d9c8"
+      ],
+      "per_task": {
+        "rust-mvcc": {
+          "attempt_id": "att-b37e368383db4dae",
+          "campaign_id": "camp-1a4234ba896d",
+          "status": "pass",
+          "passed": true,
+          "seconds": 302.8,
+          "cost_usd": 0.7542,
+          "checks": "15/15"
+        },
+        "ts-sheet": {
+          "attempt_id": "att-f396bb8e8a1043db",
+          "campaign_id": "camp-af084fa8d9c8",
+          "status": "unknown",
+          "passed": false,
+          "seconds": 431.7,
+          "cost_usd": 0.0345,
+          "checks": "-"
+        },
+        "c-btree": {
+          "attempt_id": "att-d18bb4147bc649bb",
+          "campaign_id": "camp-af084fa8d9c8",
+          "status": "unknown",
+          "passed": false,
+          "seconds": 481.3,
+          "cost_usd": 0.8286,
+          "checks": "-"
+        },
+        "rust-vm": {
+          "attempt_id": "att-84cdfbbd85ad4ba1",
+          "campaign_id": "camp-af084fa8d9c8",
+          "status": "unknown",
+          "passed": false,
+          "seconds": 481.8,
+          "cost_usd": 0.9741,
+          "checks": "-"
+        },
+        "py-raft": {
+          "attempt_id": "att-57356793a5b44716",
+          "campaign_id": "camp-af084fa8d9c8",
+          "status": "unknown",
+          "passed": false,
+          "seconds": 482.1,
+          "cost_usd": 0.9863,
+          "checks": "-"
+        }
+      }
+    },
+    {
+      "engine": "code-agent 0.4.1",
+      "provider": "",
+      "model": "claude-opus-5-5",
+      "effort": "medium",
+      "passed": 1,
+      "total": 5,
+      "median_seconds": 494.0,
+      "total_cost_usd": 10.3559,
+      "cost_per_pass_usd": 10.3559,
+      "notes": "Prior 5-engine 65K baseline",
+      "source_campaigns": [
+        "camp-6b748541119e"
+      ],
+      "per_task": {
+        "rust-mvcc-kv-transactions": {
+          "attempt_id": "att-df7afb62a723418d",
+          "campaign_id": "camp-6b748541119e",
+          "passed": true,
+          "result_status": "settled",
+          "checks_passed": 15,
+          "checks_total": 15,
+          "active_seconds": 76.75,
+          "cost_usd": 0.7001,
+          "calls": 7,
+          "cleanup_status": "confirmed"
+        },
+        "ts-reactive-spreadsheet-engine": {
+          "attempt_id": "att-ef1d17b002d04442",
+          "campaign_id": "camp-6b748541119e",
+          "passed": null,
+          "result_status": "unknown",
+          "checks_passed": null,
+          "checks_total": null,
+          "active_seconds": 600.67,
+          "cost_usd": 2.2749,
+          "calls": 8,
+          "cleanup_status": "confirmed"
+        },
+        "c-btree-pager-storage": {
+          "attempt_id": "att-6861fbfb085f4fb2",
+          "campaign_id": "camp-6b748541119e",
+          "passed": false,
+          "result_status": "budget_exceeded",
+          "checks_passed": null,
+          "checks_total": null,
+          "active_seconds": 600.39,
+          "cost_usd": 2.97,
+          "calls": 12,
+          "cleanup_status": "confirmed"
+        },
+        "rust-bytecode-vm-gc": {
+          "attempt_id": "att-b5f64b2e03de4b1c",
+          "campaign_id": "camp-6b748541119e",
+          "passed": false,
+          "result_status": "settled",
+          "checks_passed": 14,
+          "checks_total": 15,
+          "active_seconds": 302.47,
+          "cost_usd": 1.7901,
+          "calls": 13,
+          "cleanup_status": "confirmed"
+        },
+        "py-distributed-raft-sim": {
+          "attempt_id": "att-bcd7642e7dbb4af4",
+          "campaign_id": "camp-6b748541119e",
+          "passed": false,
+          "result_status": "budget_exceeded",
+          "checks_passed": null,
+          "checks_total": null,
+          "active_seconds": 493.97,
+          "cost_usd": 2.6208,
+          "calls": 13,
+          "cleanup_status": "confirmed"
+        }
+      }
+    },
+    {
+      "engine": "amplifier-agent 0.31.3",
+      "provider": "openai-compatible (thinkstation)",
+      "model": "Qwen4-35B-A3B",
+      "effort": "default",
+      "passed": 0,
+      "total": 5,
+      "median_seconds": 334.5,
+      "total_cost_usd": 0.0,
+      "cost_per_pass_usd": null,
+      "notes": "1200s timeout; local $0 via SSH tunnel",
+      "source_campaigns": [
+        "camp-22c0a2b4382e",
+        "camp-e53db5ca9289"
+      ],
+      "per_task": {
+        "rust-mvcc": {
+          "attempt_id": "att-5501cb2e5f5048b5",
+          "campaign_id": "camp-e53db5ca9289",
+          "status": "budget_exceeded",
+          "passed": false,
+          "seconds": 163.9,
+          "cost_usd": 0.0,
+          "checks": "-"
+        },
+        "ts-sheet": {
+          "attempt_id": "att-3b66e15cd3114fdb",
+          "campaign_id": "camp-e53db5ca9289",
+          "status": "settled",
+          "passed": false,
+          "seconds": 495.0,
+          "cost_usd": 0.0,
+          "checks": "8/15"
+        },
+        "c-btree": {
+          "attempt_id": "att-5c9bd2b270364fdf",
+          "campaign_id": "camp-e53db5ca9289",
+          "status": "budget_exceeded",
+          "passed": false,
+          "seconds": 229.1,
+          "cost_usd": 0.0,
+          "checks": "-"
+        },
+        "rust-vm": {
+          "attempt_id": "att-4a32261b307c4735",
+          "campaign_id": "camp-22c0a2b4382e",
+          "status": "settled",
+          "passed": false,
+          "seconds": 334.5,
+          "cost_usd": 0.0,
+          "checks": "1/15"
+        },
+        "py-raft": {
+          "attempt_id": "att-f6f5722732c2488e",
+          "campaign_id": "camp-e53db5ca9289",
+          "status": "budget_exceeded",
+          "passed": false,
+          "seconds": 344.6,
+          "cost_usd": 0.0,
+          "checks": "-"
+        }
+      }
+    },
+    {
+      "engine": "amplifier-agent 0.31.3",
+      "provider": "xai",
+      "model": "grok-4.7",
+      "effort": "medium",
+      "passed": 0,
+      "total": 5,
+      "median_seconds": 603.5,
+      "total_cost_usd": 1.9831,
+      "cost_per_pass_usd": null,
+      "notes": "600s timeout; all 5 tasks timed out at 600s",
+      "source_campaigns": [
+        "camp-9fd5b70dd4b0",
+        "camp-37cc58e20fee"
+      ],
+      "per_task": {
+        "rust-mvcc": {
+          "attempt_id": "att-843c2df866fd4872",
+          "campaign_id": "camp-9fd5b70dd4b0",
+          "status": "unknown",
+          "passed": false,
+          "seconds": 603.5,
+          "cost_usd": 1.0545,
+          "checks": "-"
+        },
+        "ts-sheet": {
+          "attempt_id": "att-0b105cb4c84540c8",
+          "campaign_id": "camp-37cc58e20fee",
+          "status": "unknown",
+          "passed": false,
+          "seconds": 603.6,
+          "cost_usd": 0.7548,
+          "checks": "-"
+        },
+        "c-btree": {
+          "attempt_id": "att-e5af2d72bbbb4029",
+          "campaign_id": "camp-37cc58e20fee",
+          "status": "unknown",
+          "passed": false,
+          "seconds": 603.5,
+          "cost_usd": 0.037,
+          "checks": "-"
+        },
+        "rust-vm": {
+          "attempt_id": "att-e61caa2e06b149d3",
+          "campaign_id": "camp-37cc58e20fee",
+          "status": "unknown",
+          "passed": false,
+          "seconds": 603.5,
+          "cost_usd": 0.098,
+          "checks": "-"
+        },
+        "py-raft": {
+          "attempt_id": "att-499b5ba64a564126",
+          "campaign_id": "camp-37cc58e20fee",
+          "status": "unknown",
+          "passed": false,
+          "seconds": 603.5,
+          "cost_usd": 0.0388,
+          "checks": "-"
+        }
+      }
+    },
+    {
+      "engine": "native 0.15.21",
+      "provider": "xai",
+      "model": "grok-4.7",
+      "effort": "medium",
+      "passed": 0,
+      "total": 5,
+      "median_seconds": 605.0,
+      "total_cost_usd": 1.4603,
+      "cost_per_pass_usd": null,
+      "notes": "600s timeout; all 5 tasks timed out at 600s",
+      "source_campaigns": [
+        "camp-9fd5b70dd4b0",
+        "camp-37cc58e20fee"
+      ],
+      "per_task": {
+        "rust-mvcc": {
+          "attempt_id": "att-77a548fdc144453b",
+          "campaign_id": "camp-9fd5b70dd4b0",
+          "status": "unknown",
+          "passed": false,
+          "seconds": 600.4,
+          "cost_usd": 1.1826,
+          "checks": "-"
+        },
+        "ts-sheet": {
+          "attempt_id": "att-1608e116318b4e32",
+          "campaign_id": "camp-37cc58e20fee",
+          "status": "unknown",
+          "passed": false,
+          "seconds": 660.9,
+          "cost_usd": 0.1358,
+          "checks": "-"
+        },
+        "c-btree": {
+          "attempt_id": "att-ded7bf77b6014df2",
+          "campaign_id": "camp-37cc58e20fee",
+          "status": "unknown",
+          "passed": false,
+          "seconds": 661.0,
+          "cost_usd": 0.064,
+          "checks": "-"
+        },
+        "rust-vm": {
+          "attempt_id": "att-c4df84de97064e42",
+          "campaign_id": "camp-37cc58e20fee",
+          "status": "unknown",
+          "passed": false,
+          "seconds": 605.0,
+          "cost_usd": 0.0485,
+          "checks": "-"
+        },
+        "py-raft": {
+          "attempt_id": "att-d1a2139a8c474cae",
+          "campaign_id": "camp-37cc58e20fee",
+          "status": "unknown",
+          "passed": false,
+          "seconds": 604.0,
+          "cost_usd": 0.0294,
+          "checks": "-"
+        }
+      }
+    }
+  ]
+}
