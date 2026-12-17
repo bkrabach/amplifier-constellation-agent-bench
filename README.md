@@ -106,6 +106,8 @@ settled-result reuse; they are not a live LoopsBench/model qualification.
 
 - [docs/DESIGN.md](docs/DESIGN.md) — full architecture, isolation contract, transactional ledger lifecycle, wire-level metering, and LoopsBench surface split.
 - [docs/results/polyglot-65k-9engine-scoreboard.md](docs/results/polyglot-65k-9engine-scoreboard.md) — consolidated **9-engine × 6-model** Polyglot 65K scoreboard (`opencode`, `native`, `amplifier-agent`, `copilot` BYOK, `code-agent`, `amplifier-app-acp`, `codex-acp`, `claude-agent-acp`, `gemini-cli` × `gpt-6.3-astra`, `gemini-4-neon`, `claude-opus-5-5`, `claude-fable-5-2`, `xai:grok-4.7`, and local `Qwen4-35B-A3B`).
+- [docs/results/stage4-midfast-effort-multirep-scoreboard.md](docs/results/stage4-midfast-effort-multirep-scoreboard.md) — Stage 4 results: Top-5 `reps=2` stability (50/50 PASS), `low`/`medium`/`high` effort sweep on `gpt-6.3-astra`, mid/fast tier (`gpt-6-luna`, `claude-sonnet-5-5`, `claude-haiku-5-5`, `gemini-4-argon`, `gemini-3.8-flash`), and `gemini-cli` 600s sensitivity.
+- [docs/results/stage5-largerepo-multiturn-scoreboard.md](docs/results/stage5-largerepo-multiturn-scoreboard.md) — Stage 5 live evaluation across the new 12-file Larger-Repo Debugging/Evolution and 3-Turn Single-Session Multi-Turn Persistence suites.
 - [docs/results/polyglot-65k-5engine-scoreboard.md](docs/results/polyglot-65k-5engine-scoreboard.md) — prior 5-engine × 4-model Polyglot 65K baseline snapshot.
 - `scripts/build_engine_images.sh` & `docker/Dockerfile.engine-*` — reproducible self-contained engine Docker image builders (pinned official releases layered atop `docker/Dockerfile.polyglot`, zero reliance on existing host instances).
 - [AGENTS.md](AGENTS.md) — module map, invariants, and verification commands.

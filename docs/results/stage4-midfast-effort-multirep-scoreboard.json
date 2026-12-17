@@ -1,0 +1,1285 @@
+{
+  "schema_version": 1,
+  "title": "Stage 4 \u2014 Mid/Fast Tier, Effort Sweep (low/medium/high), Top-5 Multi-Rep (reps=2), and gemini-cli 600s",
+  "date": "2026-12-16",
+  "suite": "polyglot-65k",
+  "midfast_tier": [
+    {
+      "label": "native 0.15.21 + claude-sonnet-5-5",
+      "engine": "native 0.15.21",
+      "model": "claude-sonnet-5-5",
+      "effort": "medium",
+      "passed": 5,
+      "total": 5,
+      "median_seconds": 66.5,
+      "total_cost_usd": 1.2602,
+      "cost_per_pass_usd": 0.252,
+      "per_task": {
+        "rust-mvcc": {
+          "attempt_id": "att-b5cd4a083af541c8",
+          "campaign_id": "camp-dce740802816",
+          "status": "pass",
+          "passed": true,
+          "seconds": 20.5,
+          "cost_usd": 0.1275,
+          "checks": "15/15"
+        },
+        "ts-sheet": {
+          "attempt_id": "att-7b07ff6ff15344ca",
+          "campaign_id": "camp-dce740802816",
+          "status": "pass",
+          "passed": true,
+          "seconds": 92.1,
+          "cost_usd": 0.359,
+          "checks": "15/15"
+        },
+        "c-btree": {
+          "attempt_id": "att-3e84b441b45f48ff",
+          "campaign_id": "camp-dce740802816",
+          "status": "pass",
+          "passed": true,
+          "seconds": 60.9,
+          "cost_usd": 0.2527,
+          "checks": "15/15"
+        },
+        "rust-vm": {
+          "attempt_id": "att-4cd933500cbf4085",
+          "campaign_id": "camp-dce740802816",
+          "status": "pass",
+          "passed": true,
+          "seconds": 77.9,
+          "cost_usd": 0.293,
+          "checks": "15/15"
+        },
+        "py-raft": {
+          "attempt_id": "att-fb3d699cc4c14d4d",
+          "campaign_id": "camp-fb7f91e59fc8",
+          "status": "pass",
+          "passed": true,
+          "seconds": 66.5,
+          "cost_usd": 0.228,
+          "checks": "15/15"
+        }
+      }
+    },
+    {
+      "label": "amplifier-agent 0.31.3 + claude-sonnet-5-5",
+      "engine": "amplifier-agent 0.31.3",
+      "model": "claude-sonnet-5-5",
+      "effort": "medium",
+      "passed": 5,
+      "total": 5,
+      "median_seconds": 80.1,
+      "total_cost_usd": 1.4673,
+      "cost_per_pass_usd": 0.2935,
+      "per_task": {
+        "rust-mvcc": {
+          "attempt_id": "att-04679784fa2442ff",
+          "campaign_id": "camp-dce740802816",
+          "status": "pass",
+          "passed": true,
+          "seconds": 22.7,
+          "cost_usd": 0.125,
+          "checks": "15/15"
+        },
+        "ts-sheet": {
+          "attempt_id": "att-8c98edbc286a4aff",
+          "campaign_id": "camp-dce740802816",
+          "status": "pass",
+          "passed": true,
+          "seconds": 104.4,
+          "cost_usd": 0.368,
+          "checks": "15/15"
+        },
+        "c-btree": {
+          "attempt_id": "att-2b9ae62ee1a54ba9",
+          "campaign_id": "camp-dce740802816",
+          "status": "pass",
+          "passed": true,
+          "seconds": 307.2,
+          "cost_usd": 0.3751,
+          "checks": "15/15"
+        },
+        "rust-vm": {
+          "attempt_id": "att-5e6017bb6bf74267",
+          "campaign_id": "camp-dce740802816",
+          "status": "pass",
+          "passed": true,
+          "seconds": 80.1,
+          "cost_usd": 0.2982,
+          "checks": "15/15"
+        },
+        "py-raft": {
+          "attempt_id": "att-43ee46022885461a",
+          "campaign_id": "camp-fb7f91e59fc8",
+          "status": "pass",
+          "passed": true,
+          "seconds": 67.5,
+          "cost_usd": 0.301,
+          "checks": "15/15"
+        }
+      }
+    },
+    {
+      "label": "opencode 1.19.6 + gpt-6-luna",
+      "engine": "opencode 1.19.6",
+      "model": "gpt-6-luna",
+      "effort": "default",
+      "passed": 4,
+      "total": 5,
+      "median_seconds": 40.7,
+      "total_cost_usd": 0.376,
+      "cost_per_pass_usd": 0.094,
+      "per_task": {
+        "rust-mvcc": {
+          "attempt_id": "att-44644d2528d948b4",
+          "campaign_id": "camp-dce740802816",
+          "status": "pass",
+          "passed": true,
+          "seconds": 36.6,
+          "cost_usd": 0.0645,
+          "checks": "15/15"
+        },
+        "ts-sheet": {
+          "attempt_id": "att-e30d42e451f84e42",
+          "campaign_id": "camp-dce740802816",
+          "status": "pass",
+          "passed": true,
+          "seconds": 44.7,
+          "cost_usd": 0.0768,
+          "checks": "15/15"
+        },
+        "c-btree": {
+          "attempt_id": "att-0f09a0933ce545fb",
+          "campaign_id": "camp-dce740802816",
+          "status": "pass",
+          "passed": true,
+          "seconds": 35.5,
+          "cost_usd": 0.0627,
+          "checks": "15/15"
+        },
+        "rust-vm": {
+          "attempt_id": "att-3cd5ac88a0e84f48",
+          "campaign_id": "camp-dce740802816",
+          "status": "settled",
+          "passed": false,
+          "seconds": 57.6,
+          "cost_usd": 0.0958,
+          "checks": "14/15"
+        },
+        "py-raft": {
+          "attempt_id": "att-b0938f0102fe4237",
+          "campaign_id": "camp-fb7f91e59fc8",
+          "status": "pass",
+          "passed": true,
+          "seconds": 86.7,
+          "cost_usd": 0.0762,
+          "checks": "15/15"
+        }
+      }
+    },
+    {
+      "label": "amplifier-agent 0.31.3 + gpt-6-luna",
+      "engine": "amplifier-agent 0.31.3",
+      "model": "gpt-6-luna",
+      "effort": "medium",
+      "passed": 4,
+      "total": 5,
+      "median_seconds": 88.9,
+      "total_cost_usd": 0.6559,
+      "cost_per_pass_usd": 0.164,
+      "per_task": {
+        "rust-mvcc": {
+          "attempt_id": "att-65b5e53364e54a6f",
+          "campaign_id": "camp-dce740802816",
+          "status": "pass",
+          "passed": true,
+          "seconds": 61.7,
+          "cost_usd": 0.0959,
+          "checks": "15/15"
+        },
+        "ts-sheet": {
+          "attempt_id": "att-99b72e4325bf4c74",
+          "campaign_id": "camp-dce740802816",
+          "status": "pass",
+          "passed": true,
+          "seconds": 96.3,
+          "cost_usd": 0.13,
+          "checks": "15/15"
+        },
+        "c-btree": {
+          "attempt_id": "att-c9a7b9fba093446a",
+          "campaign_id": "camp-dce740802816",
+          "status": "pass",
+          "passed": true,
+          "seconds": 81.6,
+          "cost_usd": 0.1206,
+          "checks": "15/15"
+        },
+        "rust-vm": {
+          "attempt_id": "att-3478a0e67a8949bd",
+          "campaign_id": "camp-dce740802816",
+          "status": "settled",
+          "passed": false,
+          "seconds": 92.0,
+          "cost_usd": 0.1449,
+          "checks": "14/15"
+        },
+        "py-raft": {
+          "attempt_id": "att-004d3d822e754a5d",
+          "campaign_id": "camp-fb7f91e59fc8",
+          "status": "pass",
+          "passed": true,
+          "seconds": 120.4,
+          "cost_usd": 0.1645,
+          "checks": "15/15"
+        }
+      }
+    },
+    {
+      "label": "native 0.15.21 + claude-haiku-5-5",
+      "engine": "native 0.15.21",
+      "model": "claude-haiku-5-5",
+      "effort": "medium",
+      "passed": 4,
+      "total": 5,
+      "median_seconds": 196.8,
+      "total_cost_usd": 1.7226,
+      "cost_per_pass_usd": 0.4306,
+      "per_task": {
+        "rust-mvcc": {
+          "attempt_id": "att-50725684a3e34bfc",
+          "campaign_id": "camp-dce740802816",
+          "status": "pass",
+          "passed": true,
+          "seconds": 118.4,
+          "cost_usd": 0.2418,
+          "checks": "15/15"
+        },
+        "ts-sheet": {
+          "attempt_id": "att-016a3b8a093e4cd9",
+          "campaign_id": "camp-dce740802816",
+          "status": "settled",
+          "passed": false,
+          "seconds": 290.4,
+          "cost_usd": 0.3561,
+          "checks": "2/15"
+        },
+        "c-btree": {
+          "attempt_id": "att-82821e6619d943b3",
+          "campaign_id": "camp-dce740802816",
+          "status": "pass",
+          "passed": true,
+          "seconds": 172.7,
+          "cost_usd": 0.2862,
+          "checks": "15/15"
+        },
+        "rust-vm": {
+          "attempt_id": "att-b2e07eaf8caa4da8",
+          "campaign_id": "camp-dce740802816",
+          "status": "pass",
+          "passed": true,
+          "seconds": 220.9,
+          "cost_usd": 0.4555,
+          "checks": "15/15"
+        },
+        "py-raft": {
+          "attempt_id": "att-acd67c0e37044951",
+          "campaign_id": "camp-fb7f91e59fc8",
+          "status": "pass",
+          "passed": true,
+          "seconds": 299.0,
+          "cost_usd": 0.383,
+          "checks": "15/15"
+        }
+      }
+    },
+    {
+      "label": "amplifier-agent 0.31.3 + claude-haiku-5-5",
+      "engine": "amplifier-agent 0.31.3",
+      "model": "claude-haiku-5-5",
+      "effort": "medium",
+      "passed": 4,
+      "total": 5,
+      "median_seconds": 272.9,
+      "total_cost_usd": 2.8307,
+      "cost_per_pass_usd": 0.7077,
+      "per_task": {
+        "rust-mvcc": {
+          "attempt_id": "att-0b58b78e124d4e76",
+          "campaign_id": "camp-dce740802816",
+          "status": "pass",
+          "passed": true,
+          "seconds": 122.6,
+          "cost_usd": 0.2534,
+          "checks": "15/15"
+        },
+        "ts-sheet": {
+          "attempt_id": "att-64d3fdd92e8b4a92",
+          "campaign_id": "camp-dce740802816",
+          "status": "pass",
+          "passed": true,
+          "seconds": 564.8,
+          "cost_usd": 0.9379,
+          "checks": "15/15"
+        },
+        "c-btree": {
+          "attempt_id": "att-9b801cc08bc14172",
+          "campaign_id": "camp-dce740802816",
+          "status": "pass",
+          "passed": true,
+          "seconds": 313.7,
+          "cost_usd": 0.3609,
+          "checks": "15/15"
+        },
+        "rust-vm": {
+          "attempt_id": "att-efcd6fcec3f048a2",
+          "campaign_id": "camp-dce740802816",
+          "status": "pass",
+          "passed": true,
+          "seconds": 232.0,
+          "cost_usd": 0.5035,
+          "checks": "15/15"
+        },
+        "py-raft": {
+          "attempt_id": "att-e065b9c4ccec42d7",
+          "campaign_id": "camp-fb7f91e59fc8",
+          "status": "budget_exceeded",
+          "passed": false,
+          "seconds": 576.7,
+          "cost_usd": 0.775,
+          "checks": "-"
+        }
+      }
+    },
+    {
+      "label": "native 0.15.21 + gpt-6-luna",
+      "engine": "native 0.15.21",
+      "model": "gpt-6-luna",
+      "effort": "medium",
+      "passed": 3,
+      "total": 5,
+      "median_seconds": 150.9,
+      "total_cost_usd": 1.0914,
+      "cost_per_pass_usd": 0.3638,
+      "per_task": {
+        "rust-mvcc": {
+          "attempt_id": "att-3f468d09067a41a7",
+          "campaign_id": "camp-dce740802816",
+          "status": "pass",
+          "passed": true,
+          "seconds": 130.2,
+          "cost_usd": 0.1364,
+          "checks": "15/15"
+        },
+        "ts-sheet": {
+          "attempt_id": "att-cefe023d817749f6",
+          "campaign_id": "camp-dce740802816",
+          "status": "pass",
+          "passed": true,
+          "seconds": 150.9,
+          "cost_usd": 0.2446,
+          "checks": "15/15"
+        },
+        "c-btree": {
+          "attempt_id": "att-f6a5ea7d143a475e",
+          "campaign_id": "camp-dce740802816",
+          "status": "settled",
+          "passed": false,
+          "seconds": 108.4,
+          "cost_usd": 0.237,
+          "checks": "14/15"
+        },
+        "rust-vm": {
+          "attempt_id": "att-670337aebafa4edc",
+          "campaign_id": "camp-dce740802816",
+          "status": "settled",
+          "passed": false,
+          "seconds": 158.0,
+          "cost_usd": 0.2632,
+          "checks": "14/15"
+        },
+        "py-raft": {
+          "attempt_id": "att-50b82f35e9774b75",
+          "campaign_id": "camp-dce740802816",
+          "status": "pass",
+          "passed": true,
+          "seconds": 162.4,
+          "cost_usd": 0.2102,
+          "checks": "15/15"
+        }
+      }
+    },
+    {
+      "label": "amplifier-agent 0.31.3 + gemini-3.8-flash",
+      "engine": "amplifier-agent 0.31.3",
+      "model": "gemini-3.8-flash",
+      "effort": "medium",
+      "passed": 2,
+      "total": 5,
+      "median_seconds": 550.2,
+      "total_cost_usd": 1.23,
+      "cost_per_pass_usd": 0.615,
+      "per_task": {
+        "rust-mvcc": {
+          "attempt_id": "att-487c93c5e0db4a17",
+          "campaign_id": "camp-fb7f91e59fc8",
+          "status": "budget_exceeded",
+          "passed": false,
+          "seconds": 522.7,
+          "cost_usd": 0.1832,
+          "checks": "-"
+        },
+        "ts-sheet": {
+          "attempt_id": "att-15b9343a5bdb419e",
+          "campaign_id": "camp-dce740802816",
+          "status": "pass",
+          "passed": true,
+          "seconds": 527.7,
+          "cost_usd": 0.2526,
+          "checks": "15/15"
+        },
+        "c-btree": {
+          "attempt_id": "att-f6b2a831de584c5a",
+          "campaign_id": "camp-dce740802816",
+          "status": "unknown",
+          "passed": false,
+          "seconds": 603.6,
+          "cost_usd": 0.2814,
+          "checks": "-"
+        },
+        "rust-vm": {
+          "attempt_id": "att-cefe239b2c674479",
+          "campaign_id": "camp-fb7f91e59fc8",
+          "status": "budget_exceeded",
+          "passed": false,
+          "seconds": 600.6,
+          "cost_usd": 0.2743,
+          "checks": "-"
+        },
+        "py-raft": {
+          "attempt_id": "att-6a3d54ae768a4450",
+          "campaign_id": "camp-fb7f91e59fc8",
+          "status": "pass",
+          "passed": true,
+          "seconds": 572.6,
+          "cost_usd": 0.2385,
+          "checks": "15/15"
+        }
+      }
+    },
+    {
+      "label": "native 0.15.21 + gemini-4-argon",
+      "engine": "native 0.15.21",
+      "model": "gemini-4-argon",
+      "effort": "medium",
+      "passed": 1,
+      "total": 5,
+      "median_seconds": 550.5,
+      "total_cost_usd": 0.8647,
+      "cost_per_pass_usd": 0.8647,
+      "per_task": {
+        "rust-mvcc": {
+          "attempt_id": "att-b230d3385be04233",
+          "campaign_id": "camp-dce740802816",
+          "status": "pass",
+          "passed": true,
+          "seconds": 550.5,
+          "cost_usd": 0.2452,
+          "checks": "15/15"
+        },
+        "ts-sheet": {
+          "attempt_id": "att-767978b9b1e441c7",
+          "campaign_id": "camp-dce740802816",
+          "status": "unknown",
+          "passed": false,
+          "seconds": 623.7,
+          "cost_usd": 0.0103,
+          "checks": "-"
+        },
+        "c-btree": {
+          "attempt_id": "att-f8e9a67bd1654b68",
+          "campaign_id": "camp-dce740802816",
+          "status": "unknown",
+          "passed": false,
+          "seconds": 600.4,
+          "cost_usd": 0.238,
+          "checks": "-"
+        },
+        "rust-vm": {
+          "attempt_id": "att-a050ffc8b9a74b2a",
+          "campaign_id": "camp-dce740802816",
+          "status": "unknown",
+          "passed": false,
+          "seconds": 600.4,
+          "cost_usd": 0.1694,
+          "checks": "-"
+        },
+        "py-raft": {
+          "attempt_id": "att-89d3fe3c12ed4238",
+          "campaign_id": "camp-fb7f91e59fc8",
+          "status": "unknown",
+          "passed": false,
+          "seconds": 600.5,
+          "cost_usd": 0.2018,
+          "checks": "-"
+        }
+      }
+    },
+    {
+      "label": "native 0.15.21 + gemini-3.8-flash",
+      "engine": "native 0.15.21",
+      "model": "gemini-3.8-flash",
+      "effort": "medium",
+      "passed": 1,
+      "total": 5,
+      "median_seconds": 589.7,
+      "total_cost_usd": 1.1564,
+      "cost_per_pass_usd": 1.1564,
+      "per_task": {
+        "rust-mvcc": {
+          "attempt_id": "att-9cf50d9fbbe1488a",
+          "campaign_id": "camp-dce740802816",
+          "status": "pass",
+          "passed": true,
+          "seconds": 589.7,
+          "cost_usd": 0.3191,
+          "checks": "15/15"
+        },
+        "ts-sheet": {
+          "attempt_id": "att-d582b8def53e4b5c",
+          "campaign_id": "camp-dce740802816",
+          "status": "settled",
+          "passed": false,
+          "seconds": 435.8,
+          "cost_usd": 0.1122,
+          "checks": "2/15"
+        },
+        "c-btree": {
+          "attempt_id": "att-750d84b72bec4ec8",
+          "campaign_id": "camp-dce740802816",
+          "status": "unknown",
+          "passed": false,
+          "seconds": 600.4,
+          "cost_usd": 0.2368,
+          "checks": "-"
+        },
+        "rust-vm": {
+          "attempt_id": "att-74460c0aca70450d",
+          "campaign_id": "camp-dce740802816",
+          "status": "unknown",
+          "passed": false,
+          "seconds": 600.4,
+          "cost_usd": 0.2052,
+          "checks": "-"
+        },
+        "py-raft": {
+          "attempt_id": "att-e46e41ddb8fe476f",
+          "campaign_id": "camp-fb7f91e59fc8",
+          "status": "unknown",
+          "passed": false,
+          "seconds": 600.1,
+          "cost_usd": 0.2831,
+          "checks": "-"
+        }
+      }
+    },
+    {
+      "label": "amplifier-agent 0.31.3 + gemini-4-argon",
+      "engine": "amplifier-agent 0.31.3",
+      "model": "gemini-4-argon",
+      "effort": "medium",
+      "passed": 0,
+      "total": 5,
+      "median_seconds": 7.5,
+      "total_cost_usd": 0.0182,
+      "cost_per_pass_usd": null,
+      "per_task": {
+        "rust-mvcc": {
+          "attempt_id": "att-43724359206f4136",
+          "campaign_id": "camp-fb7f91e59fc8",
+          "status": "infra_error",
+          "passed": false,
+          "seconds": 6.9,
+          "cost_usd": 0.0036,
+          "checks": "-"
+        },
+        "ts-sheet": {
+          "attempt_id": "att-a154914ad1a344e8",
+          "campaign_id": "camp-fb7f91e59fc8",
+          "status": "infra_error",
+          "passed": false,
+          "seconds": 8.3,
+          "cost_usd": 0.0035,
+          "checks": "-"
+        },
+        "c-btree": {
+          "attempt_id": "att-7912df25ea674182",
+          "campaign_id": "camp-fb7f91e59fc8",
+          "status": "infra_error",
+          "passed": false,
+          "seconds": 7.0,
+          "cost_usd": 0.0031,
+          "checks": "-"
+        },
+        "rust-vm": {
+          "attempt_id": "att-04d8bb6a64944099",
+          "campaign_id": "camp-fb7f91e59fc8",
+          "status": "infra_error",
+          "passed": false,
+          "seconds": 7.5,
+          "cost_usd": 0.0038,
+          "checks": "-"
+        },
+        "py-raft": {
+          "attempt_id": "att-f392968c2b5c402b",
+          "campaign_id": "camp-fb7f91e59fc8",
+          "status": "infra_error",
+          "passed": false,
+          "seconds": 7.5,
+          "cost_usd": 0.0042,
+          "checks": "-"
+        }
+      }
+    }
+  ],
+  "effort_sweep": [
+    {
+      "label": "native 0.15.21 (low)",
+      "engine": "native 0.15.21",
+      "model": "gpt-6.3-astra",
+      "effort": "low",
+      "passed": 5,
+      "total": 5,
+      "median_seconds": 28.3,
+      "total_cost_usd": 0.6311,
+      "cost_per_pass_usd": 0.1262,
+      "per_task": {
+        "rust-mvcc": {
+          "attempt_id": "att-25833e1a91224e89",
+          "campaign_id": "camp-fe639c89270e",
+          "status": "pass",
+          "passed": true,
+          "seconds": 30.2,
+          "cost_usd": 0.1129,
+          "checks": "15/15"
+        },
+        "ts-sheet": {
+          "attempt_id": "att-986c79edba48408e",
+          "campaign_id": "camp-fe639c89270e",
+          "status": "pass",
+          "passed": true,
+          "seconds": 49.5,
+          "cost_usd": 0.1669,
+          "checks": "15/15"
+        },
+        "c-btree": {
+          "attempt_id": "att-d46dc9522bd44184",
+          "campaign_id": "camp-fe639c89270e",
+          "status": "pass",
+          "passed": true,
+          "seconds": 28.3,
+          "cost_usd": 0.125,
+          "checks": "15/15"
+        },
+        "rust-vm": {
+          "attempt_id": "att-60512a1576274579",
+          "campaign_id": "camp-fe639c89270e",
+          "status": "pass",
+          "passed": true,
+          "seconds": 27.9,
+          "cost_usd": 0.1115,
+          "checks": "15/15"
+        },
+        "py-raft": {
+          "attempt_id": "att-d92c78e436b84e62",
+          "campaign_id": "camp-fe639c89270e",
+          "status": "pass",
+          "passed": true,
+          "seconds": 22.9,
+          "cost_usd": 0.1148,
+          "checks": "15/15"
+        }
+      }
+    },
+    {
+      "label": "native 0.15.21 (medium)",
+      "engine": "native 0.15.21",
+      "model": "gpt-6.3-astra",
+      "effort": "medium",
+      "passed": 5,
+      "total": 5,
+      "median_seconds": 74.5,
+      "total_cost_usd": 1.4955,
+      "cost_per_pass_usd": 0.2991,
+      "per_task": {
+        "rust-mvcc": {
+          "attempt_id": "att-e0d6f8e19fa4496f",
+          "campaign_id": "camp-d19c887bbf5c",
+          "status": "pass",
+          "passed": true,
+          "seconds": 43.5,
+          "cost_usd": 0.1655,
+          "checks": "15/15"
+        },
+        "ts-sheet": {
+          "attempt_id": "att-cbde7ecd51c34f2d",
+          "campaign_id": "camp-d19c887bbf5c",
+          "status": "pass",
+          "passed": true,
+          "seconds": 81.3,
+          "cost_usd": 0.2809,
+          "checks": "15/15"
+        },
+        "c-btree": {
+          "attempt_id": "att-fd71becc64674461",
+          "campaign_id": "camp-d19c887bbf5c",
+          "status": "pass",
+          "passed": true,
+          "seconds": 67.6,
+          "cost_usd": 0.2633,
+          "checks": "15/15"
+        },
+        "rust-vm": {
+          "attempt_id": "att-38fb567475794b96",
+          "campaign_id": "camp-d19c887bbf5c",
+          "status": "pass",
+          "passed": true,
+          "seconds": 74.5,
+          "cost_usd": 0.3147,
+          "checks": "15/15"
+        },
+        "py-raft": {
+          "attempt_id": "att-c8324429d1534d1f",
+          "campaign_id": "camp-d19c887bbf5c",
+          "status": "pass",
+          "passed": true,
+          "seconds": 125.7,
+          "cost_usd": 0.4711,
+          "checks": "15/15"
+        }
+      }
+    },
+    {
+      "label": "native 0.15.21 (high)",
+      "engine": "native 0.15.21",
+      "model": "gpt-6.3-astra",
+      "effort": "high",
+      "passed": 4,
+      "total": 5,
+      "median_seconds": 303.6,
+      "total_cost_usd": 3.6022,
+      "cost_per_pass_usd": 0.9005,
+      "per_task": {
+        "rust-mvcc": {
+          "attempt_id": "att-ff218eb6175748f8",
+          "campaign_id": "camp-fe639c89270e",
+          "status": "pass",
+          "passed": true,
+          "seconds": 123.1,
+          "cost_usd": 0.3842,
+          "checks": "15/15"
+        },
+        "ts-sheet": {
+          "attempt_id": "att-1dd5212484bf4948",
+          "campaign_id": "camp-fe639c89270e",
+          "status": "pass",
+          "passed": true,
+          "seconds": 396.2,
+          "cost_usd": 0.7536,
+          "checks": "15/15"
+        },
+        "c-btree": {
+          "attempt_id": "att-a0d5b851f0cd4b03",
+          "campaign_id": "camp-fe639c89270e",
+          "status": "pass",
+          "passed": true,
+          "seconds": 210.9,
+          "cost_usd": 0.713,
+          "checks": "15/15"
+        },
+        "rust-vm": {
+          "attempt_id": "att-f26687f0b20e4624",
+          "campaign_id": "camp-fe639c89270e",
+          "status": "settled",
+          "passed": false,
+          "seconds": 184.3,
+          "cost_usd": 0.5214,
+          "checks": "14/15"
+        },
+        "py-raft": {
+          "attempt_id": "att-a5cb37026f684bd8",
+          "campaign_id": "camp-fe639c89270e",
+          "status": "pass",
+          "passed": true,
+          "seconds": 458.4,
+          "cost_usd": 1.23,
+          "checks": "15/15"
+        }
+      }
+    },
+    {
+      "label": "amplifier-agent 0.31.3 (low)",
+      "engine": "amplifier-agent 0.31.3",
+      "model": "gpt-6.3-astra",
+      "effort": "low",
+      "passed": 5,
+      "total": 5,
+      "median_seconds": 41.9,
+      "total_cost_usd": 0.7975,
+      "cost_per_pass_usd": 0.1595,
+      "per_task": {
+        "rust-mvcc": {
+          "attempt_id": "att-30dfb3d1783f4530",
+          "campaign_id": "camp-fe639c89270e",
+          "status": "pass",
+          "passed": true,
+          "seconds": 39.8,
+          "cost_usd": 0.1371,
+          "checks": "15/15"
+        },
+        "ts-sheet": {
+          "attempt_id": "att-ade23cc471184586",
+          "campaign_id": "camp-fe639c89270e",
+          "status": "pass",
+          "passed": true,
+          "seconds": 57.0,
+          "cost_usd": 0.1957,
+          "checks": "15/15"
+        },
+        "c-btree": {
+          "attempt_id": "att-cac52c8449a64e52",
+          "campaign_id": "camp-fe639c89270e",
+          "status": "pass",
+          "passed": true,
+          "seconds": 37.9,
+          "cost_usd": 0.1309,
+          "checks": "15/15"
+        },
+        "rust-vm": {
+          "attempt_id": "att-81b9be6c77624bbd",
+          "campaign_id": "camp-fe639c89270e",
+          "status": "pass",
+          "passed": true,
+          "seconds": 41.9,
+          "cost_usd": 0.168,
+          "checks": "15/15"
+        },
+        "py-raft": {
+          "attempt_id": "att-90547427de6641f9",
+          "campaign_id": "camp-fe639c89270e",
+          "status": "pass",
+          "passed": true,
+          "seconds": 45.3,
+          "cost_usd": 0.1658,
+          "checks": "15/15"
+        }
+      }
+    },
+    {
+      "label": "amplifier-agent 0.31.3 (medium)",
+      "engine": "amplifier-agent 0.31.3",
+      "model": "gpt-6.3-astra",
+      "effort": "medium",
+      "passed": 5,
+      "total": 5,
+      "median_seconds": 80.1,
+      "total_cost_usd": 1.6354,
+      "cost_per_pass_usd": 0.3271,
+      "per_task": {
+        "rust-mvcc": {
+          "attempt_id": "att-578882b6857a4ffb",
+          "campaign_id": "camp-fe639c89270e",
+          "status": "pass",
+          "passed": true,
+          "seconds": 56.9,
+          "cost_usd": 0.2492,
+          "checks": "15/15"
+        },
+        "ts-sheet": {
+          "attempt_id": "att-00ee13543f984b9e",
+          "campaign_id": "camp-fe639c89270e",
+          "status": "pass",
+          "passed": true,
+          "seconds": 130.4,
+          "cost_usd": 0.4628,
+          "checks": "15/15"
+        },
+        "c-btree": {
+          "attempt_id": "att-a6a7df32f4d540b4",
+          "campaign_id": "camp-fe639c89270e",
+          "status": "pass",
+          "passed": true,
+          "seconds": 62.9,
+          "cost_usd": 0.2616,
+          "checks": "15/15"
+        },
+        "rust-vm": {
+          "attempt_id": "att-44b6d480d446430a",
+          "campaign_id": "camp-fe639c89270e",
+          "status": "pass",
+          "passed": true,
+          "seconds": 80.1,
+          "cost_usd": 0.2966,
+          "checks": "15/15"
+        },
+        "py-raft": {
+          "attempt_id": "att-2fc117fbaaa64a48",
+          "campaign_id": "camp-fe639c89270e",
+          "status": "pass",
+          "passed": true,
+          "seconds": 95.4,
+          "cost_usd": 0.3652,
+          "checks": "15/15"
+        }
+      }
+    },
+    {
+      "label": "amplifier-agent 0.31.3 (high)",
+      "engine": "amplifier-agent 0.31.3",
+      "model": "gpt-6.3-astra",
+      "effort": "high",
+      "passed": 5,
+      "total": 5,
+      "median_seconds": 176.7,
+      "total_cost_usd": 3.6074,
+      "cost_per_pass_usd": 0.7215,
+      "per_task": {
+        "rust-mvcc": {
+          "attempt_id": "att-b4a6dc593b9b439b",
+          "campaign_id": "camp-fe639c89270e",
+          "status": "pass",
+          "passed": true,
+          "seconds": 118.4,
+          "cost_usd": 0.4446,
+          "checks": "15/15"
+        },
+        "ts-sheet": {
+          "attempt_id": "att-081d0888d98d4f58",
+          "campaign_id": "camp-fe639c89270e",
+          "status": "pass",
+          "passed": true,
+          "seconds": 284.7,
+          "cost_usd": 0.7455,
+          "checks": "15/15"
+        },
+        "c-btree": {
+          "attempt_id": "att-7f8967c911ad42bb",
+          "campaign_id": "camp-fe639c89270e",
+          "status": "pass",
+          "passed": true,
+          "seconds": 146.4,
+          "cost_usd": 0.4963,
+          "checks": "15/15"
+        },
+        "rust-vm": {
+          "attempt_id": "att-2056d96400784056",
+          "campaign_id": "camp-fe639c89270e",
+          "status": "pass",
+          "passed": true,
+          "seconds": 176.7,
+          "cost_usd": 0.6789,
+          "checks": "15/15"
+        },
+        "py-raft": {
+          "attempt_id": "att-5d039454fc174258",
+          "campaign_id": "camp-fe639c89270e",
+          "status": "pass",
+          "passed": true,
+          "seconds": 429.1,
+          "cost_usd": 1.2421,
+          "checks": "15/15"
+        }
+      }
+    },
+    {
+      "label": "code-agent 0.4.1 (low)",
+      "engine": "code-agent 0.4.1",
+      "model": "gpt-6.3-astra",
+      "effort": "low",
+      "passed": 3,
+      "total": 5,
+      "median_seconds": 43.5,
+      "total_cost_usd": 0.9286,
+      "cost_per_pass_usd": 0.3095,
+      "per_task": {
+        "rust-mvcc": {
+          "attempt_id": "att-50125f11931749d4",
+          "campaign_id": "camp-fe639c89270e",
+          "status": "unknown",
+          "passed": false,
+          "seconds": 602.1,
+          "cost_usd": 0.0,
+          "checks": "-"
+        },
+        "ts-sheet": {
+          "attempt_id": "att-284bf34921454715",
+          "campaign_id": "camp-fe639c89270e",
+          "status": "pass",
+          "passed": true,
+          "seconds": 91.5,
+          "cost_usd": 0.2749,
+          "checks": "15/15"
+        },
+        "c-btree": {
+          "attempt_id": "att-8d431d9c99494b05",
+          "campaign_id": "camp-fe639c89270e",
+          "status": "pass",
+          "passed": true,
+          "seconds": 43.5,
+          "cost_usd": 0.277,
+          "checks": "15/15"
+        },
+        "rust-vm": {
+          "attempt_id": "att-efea482589ce4cde",
+          "campaign_id": "camp-fe639c89270e",
+          "status": "settled",
+          "passed": false,
+          "seconds": 33.8,
+          "cost_usd": 0.1759,
+          "checks": "14/15"
+        },
+        "py-raft": {
+          "attempt_id": "att-04eef0a5f0484359",
+          "campaign_id": "camp-fe639c89270e",
+          "status": "pass",
+          "passed": true,
+          "seconds": 25.5,
+          "cost_usd": 0.2008,
+          "checks": "15/15"
+        }
+      }
+    },
+    {
+      "label": "code-agent 0.4.1 (medium)",
+      "engine": "code-agent 0.4.1",
+      "model": "gpt-6.3-astra",
+      "effort": "medium",
+      "passed": 5,
+      "total": 5,
+      "median_seconds": 52.1,
+      "total_cost_usd": 2.1855,
+      "cost_per_pass_usd": 0.4371,
+      "per_task": {
+        "rust-mvcc": {
+          "attempt_id": "att-1ad6c5c8a75b4801",
+          "campaign_id": "camp-7da690eba452",
+          "status": "pass",
+          "passed": true,
+          "seconds": 51.2,
+          "cost_usd": 0.258,
+          "checks": "15/15"
+        },
+        "ts-sheet": {
+          "attempt_id": "att-2a6f88913c934055",
+          "campaign_id": "camp-7da690eba452",
+          "status": "pass",
+          "passed": true,
+          "seconds": 433.9,
+          "cost_usd": 0.9478,
+          "checks": "15/15"
+        },
+        "c-btree": {
+          "attempt_id": "att-f512b720f45f4f7a",
+          "campaign_id": "camp-7da690eba452",
+          "status": "pass",
+          "passed": true,
+          "seconds": 52.1,
+          "cost_usd": 0.2753,
+          "checks": "15/15"
+        },
+        "rust-vm": {
+          "attempt_id": "att-40828038de194214",
+          "campaign_id": "camp-7da690eba452",
+          "status": "pass",
+          "passed": true,
+          "seconds": 48.0,
+          "cost_usd": 0.2927,
+          "checks": "15/15"
+        },
+        "py-raft": {
+          "attempt_id": "att-2f6f1cd2a22c4d91",
+          "campaign_id": "camp-7da690eba452",
+          "status": "pass",
+          "passed": true,
+          "seconds": 80.6,
+          "cost_usd": 0.4117,
+          "checks": "15/15"
+        }
+      }
+    },
+    {
+      "label": "code-agent 0.4.1 (high)",
+      "engine": "code-agent 0.4.1",
+      "model": "gpt-6.3-astra",
+      "effort": "high",
+      "passed": 2,
+      "total": 5,
+      "median_seconds": 301.8,
+      "total_cost_usd": 3.2872,
+      "cost_per_pass_usd": 1.6436,
+      "per_task": {
+        "rust-mvcc": {
+          "attempt_id": "att-48aa9e58a7ad40ed",
+          "campaign_id": "camp-fe639c89270e",
+          "status": "pass",
+          "passed": true,
+          "seconds": 386.1,
+          "cost_usd": 1.1351,
+          "checks": "15/15"
+        },
+        "ts-sheet": {
+          "attempt_id": "att-d7f0005d47f24eea",
+          "campaign_id": "camp-fe639c89270e",
+          "status": "unknown",
+          "passed": false,
+          "seconds": 610.5,
+          "cost_usd": 1.2006,
+          "checks": "-"
+        },
+        "c-btree": {
+          "attempt_id": "att-e3d02d9a1380467a",
+          "campaign_id": "camp-fe639c89270e",
+          "status": "pass",
+          "passed": true,
+          "seconds": 217.5,
+          "cost_usd": 0.9116,
+          "checks": "15/15"
+        },
+        "rust-vm": {
+          "attempt_id": "att-c457350ece6540af",
+          "campaign_id": "camp-fe639c89270e",
+          "status": "unknown",
+          "passed": false,
+          "seconds": 610.5,
+          "cost_usd": 0.0399,
+          "checks": "-"
+        },
+        "py-raft": {
+          "attempt_id": "att-eb5a5b0b15f3456a",
+          "campaign_id": "camp-fe639c89270e",
+          "status": "unknown",
+          "passed": false,
+          "seconds": 610.5,
+          "cost_usd": 0.0,
+          "checks": "-"
+        }
+      }
+    }
+  ],
+  "top5_multirep": [
+    {
+      "target_id": "opencode-1196-astra-v2",
+      "rep0_pass": 5,
+      "rep1_pass": 5,
+      "passed": 10,
+      "total": 10,
+      "median_seconds": 57.2,
+      "mean_seconds": 61.9,
+      "total_cost_usd": 2.5251,
+      "cost_per_pass_usd": 0.2525
+    },
+    {
+      "target_id": "native-01521__gpt-6.3-astra",
+      "rep0_pass": 5,
+      "rep1_pass": 5,
+      "passed": 10,
+      "total": 10,
+      "median_seconds": 77.9,
+      "mean_seconds": 79.4,
+      "total_cost_usd": 2.9447,
+      "cost_per_pass_usd": 0.2945
+    },
+    {
+      "target_id": "amplifier-agent-0313__gpt-6.3-astra",
+      "rep0_pass": 5,
+      "rep1_pass": 5,
+      "passed": 10,
+      "total": 10,
+      "median_seconds": 81.8,
+      "mean_seconds": 85.2,
+      "total_cost_usd": 3.3015,
+      "cost_per_pass_usd": 0.3301
+    },
+    {
+      "target_id": "code-agent-041__gpt-6.3-astra",
+      "rep0_pass": 5,
+      "rep1_pass": 5,
+      "passed": 10,
+      "total": 10,
+      "median_seconds": 58.4,
+      "mean_seconds": 96.4,
+      "total_cost_usd": 3.6798,
+      "cost_per_pass_usd": 0.368
+    },
+    {
+      "target_id": "copilot-10128-astra",
+      "rep0_pass": 5,
+      "rep1_pass": 5,
+      "passed": 10,
+      "total": 10,
+      "median_seconds": 70.3,
+      "mean_seconds": 92.3,
+      "total_cost_usd": 3.7563,
+      "cost_per_pass_usd": 0.3756
+    }
+  ],
+  "gemini_cli_600s": {
+    "label": "gemini-cli 0.74.0 (600s)",
+    "engine": "gemini-cli 0.74.0",
+    "model": "gemini-4-neon",
+    "effort": "default",
+    "passed": 4,
+    "total": 5,
+    "median_seconds": 469.5,
+    "total_cost_usd": 5.8309,
+    "cost_per_pass_usd": 1.4577,
+    "per_task": {
+      "rust-mvcc": {
+        "attempt_id": "att-2949fb40b05c4b21",
+        "campaign_id": "camp-35672b9718dc",
+        "status": "pass",
+        "passed": true,
+        "seconds": 342.7,
+        "cost_usd": 0.8786,
+        "checks": "15/15"
+      },
+      "ts-sheet": {
+        "attempt_id": "att-d3808ae43f594762",
+        "campaign_id": "camp-7b84ba77efd7",
+        "status": "unknown",
+        "passed": false,
+        "seconds": 660.4,
+        "cost_usd": 1.2319,
+        "checks": "-"
+      },
+      "c-btree": {
+        "attempt_id": "att-b4f2f43615a94bdf",
+        "campaign_id": "camp-10f8d8040d93",
+        "status": "pass",
+        "passed": true,
+        "seconds": 523.4,
+        "cost_usd": 1.3828,
+        "checks": "15/15"
+      },
+      "rust-vm": {
+        "attempt_id": "att-7e066e2a117d460f",
+        "campaign_id": "camp-7b84ba77efd7",
+        "status": "pass",
+        "passed": true,
+        "seconds": 422.8,
+        "cost_usd": 1.0259,
+        "checks": "15/15"
+      },
+      "py-raft": {
+        "attempt_id": "att-ff36291d7fb2439a",
+        "campaign_id": "camp-7b84ba77efd7",
+        "status": "pass",
+        "passed": true,
+        "seconds": 516.3,
+        "cost_usd": 1.3117,
+        "checks": "15/15"
+      }
+    }
+  }
+}
