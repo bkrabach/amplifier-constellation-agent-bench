@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Amplifier Agent Evals — Wins &amp; Smells Memo</title>
+<style>
+  :root {
+    --bg: #fafafa; --surface: #ffffff; --surface-2: #f4f4f5; --border: #e4e4e7;
+    --text: #18181b; --muted: #52525b; --subtle: #71717a;
+    --good: #15803d; --good-bg: #f0fdf4;
+    --warn: #b45309; --warn-bg: #fffbeb;
+    --accent: #2563eb; --accent-bg: #eff6ff;
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  [data-theme="dark"] {
+    --bg: #09090b; --surface: #141418; --surface-2: #1f1f26; --border: #27272f;
+    --text: #f4f4f5; --muted: #a1a1aa; --subtle: #71717a;
+    --good: #4ade80; --good-bg: rgba(74,222,128,0.12);
+    --warn: #fbbf24; --warn-bg: rgba(251,191,36,0.12);
+    --accent: #60a5fa; --accent-bg: rgba(96,165,250,0.12);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font); line-height: 1.5; }
+  .wrap { max-width: 720px; margin: 0 auto; padding: 36px 24px 64px; }
+  h1 { font-size: 1.75rem; font-weight: 800; letter-spacing: -0.025em; margin: 0 0 8px; }
+  .sub { color: var(--muted); margin: 0 0 28px; font-size: 0.95rem; }
+  .group-h { font-size: 0.74rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--subtle); margin: 24px 0 10px; }
+  details.item { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; margin-bottom: 10px; overflow: hidden; }
+  details.item summary { list-style: none; padding: 14px 16px; display: flex; justify-content: space-between; align-items: center; gap: 12px; cursor: pointer; font-weight: 700; font-size: 0.95rem; }
+  details.item summary::-webkit-details-marker { display: none; }
+  .pill { font-size: 0.7rem; font-weight: 800; padding: 3px 9px; border-radius: 999px; text-transform: uppercase; letter-spacing: 0.04em; flex-shrink: 0; }
+  .pill.good { background: var(--good-bg); color: var(--good); }
+  .pill.warn { background: var(--warn-bg); color: var(--warn); }
+  .pill.fixed { background: var(--accent-bg); color: var(--accent); }
+  .left { display: flex; align-items: center; gap: 10px; }
+  .chev { font-size: 0.78rem; color: var(--accent); white-space: nowrap; }
+  details.item[open] .chev::after { content: "Hide"; }
+  details.item:not([open]) .chev::after { content: "Proof →"; }
+  .body { padding: 4px 16px 16px; border-top: 1px solid var(--border); color: var(--muted); font-size: 0.88rem; }
+  .body p { margin: 10px 0 0; }
+  .mono { font-family: var(--mono); color: var(--text); font-weight: 700; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Agent Eval Memo — Wins, Smells &amp; Fixes</h1>
+  <p class="sub">Six one-line signals from 9 harnesses × 6 model families. Click any line only if you want the numbers behind it.</p>
+
+  <div class="group-h">Green — Ready to act on today</div>
+  <details class="item">
+    <summary><span class="left"><span class="pill good">Win</span> Defaulting to effort=low cuts cost 2.3× with 100% pass rate</span><span class="chev"></span></summary>
+    <div class="body"><p>Native runtime swept <span class="mono">5/5</span> at <span class="mono">$0.126/pass</span> in <span class="mono">28.3s</span> (vs <span class="mono">$0.299</span> / <span class="mono">74.5s</span> at medium). Amplifier Agent also swept <span class="mono">5/5</span> at <span class="mono">$0.160/pass</span> (41.9s).</p></div>
+  </details>
+  <details class="item">
+    <summary><span class="left"><span class="pill good">Win</span> Mid-tier models sweep 5/5 at 25¢; local $0 GPU solves Raft</span><span class="chev"></span></summary>
+    <div class="body"><p>Claude Sonnet 5.5 went <span class="mono">5/5</span> on both Native (<span class="mono">$0.252/pass</span>) and Amplifier Agent (<span class="mono">$0.294/pass</span>). OpenCode + GPT-6 Luna hit <span class="mono">4/5</span> at <span class="mono">$0.094/pass</span>. On-prem Qwen4-35B solved distributed Raft <span class="mono">15/15</span> at <span class="mono">$0.00</span>.</p></div>
+  </details>
+  <details class="item">
+    <summary><span class="left"><span class="pill good">Win</span> Top 5 harnesses are rock-solid (50/50 on repeats, 16/16 on Stage 5)</span><span class="chev"></span></summary>
+    <div class="body"><p>Zero flakes across 2 full repetitions of Polyglot 65K (<span class="mono">50/50</span>) and <span class="mono">16/16</span> across 3-turn multi-turn + 12-file repo evolution across Native, OpenCode, Amplifier Agent, and patched Amplifier Full Stack.</p></div>
+  </details>
+
+  <div class="group-h">Amber — Smells to investigate or avoid</div>
+  <details class="item">
+    <summary><span class="left"><span class="pill warn">Smell</span> Full Amplifier stack carries a 1.7× cost tax vs lean Native</span><span class="chev"></span></summary>
+    <div class="body"><p>Same model, same 4 Stage 5 tasks: Native <span class="mono">$0.153/pass</span> (194K input tokens, 42 calls) vs Amplifier Full Stack <span class="mono">$0.259/pass</span> (593K input tokens, 66 calls, 86.7% cached). Trimming default bundle prompts &amp; tool schemas is the clearest engineering win.</p></div>
+  </details>
+  <details class="item">
+    <summary><span class="left"><span class="pill warn">Smell</span> effort=high regresses reliability; Grok 4.7 &amp; Gemini CLI hit timeouts</span><span class="chev"></span></summary>
+    <div class="body"><p>At <code>effort: high</code>, Native dropped to <span class="mono">4/5</span> (<span class="mono">$0.90/pass</span>, 304s) and Code Agent dropped to <span class="mono">2/5</span> (<span class="mono">$1.64/pass</span>). Gemini CLI jumped <span class="mono">1/5 → 4/5</span> when timeout rose 420s → 600s. Grok 4.7 timed out <span class="mono">0/5</span> at 600s on heavy multi-file tasks.</p></div>
+  </details>
+
+  <div class="group-h">Blue — Real bug caught &amp; already closed</div>
+  <details class="item">
+    <summary><span class="left"><span class="pill fixed">Fixed</span> Intermittent 2.2s ACP startup race fixed upstream &amp; verified 100%</span><span class="chev"></span></summary>
+    <div class="body"><p>Root-caused a 1.77ms <code>ActivationGate</code> startup/park race in <code>amplifier-app-acp</code>. Reviewed by Astra 6.3 + Fable 5.2, merged in <code>loop-live#46</code>, <code>app-acp#60</code>, and pinned for next release in <code>unified#3121</code> (42/42 CI PASS). Rebuilt image passed 30/30 stress burst, Raft <span class="mono">15/15</span>, and Stage 5 <span class="mono">4/4</span>.</p></div>
+  </details>
+</div>
+<script>
+if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+  document.documentElement.setAttribute('data-theme', 'dark');
+}
+</script>
+</body>
+</html>
