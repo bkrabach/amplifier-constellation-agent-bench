@@ -61,6 +61,7 @@ CREATE TABLE IF NOT EXISTS trials (
     meter_summary_json TEXT,
     verifier_json TEXT,
     teardown_json TEXT,
+    diff_json TEXT,
     error TEXT,
     supersedes_attempt_id TEXT,
     rerun_reason TEXT,
@@ -124,8 +125,21 @@ class Ledger:
         self._conn.execute("PRAGMA journal_mode=WAL")
         self._conn.execute("PRAGMA foreign_keys=ON")
         self._conn.executescript(SCHEMA_SQL)
+        self._add_missing_columns()
         if self.db_path.exists():
             os.chmod(self.db_path, 0o600)
+
+    def _add_missing_columns(self) -> None:
+        """Additive, in-place migration for ledgers written before a column existed."""
+        self._conn.execute("BEGIN IMMEDIATE")
+        try:
+            columns = {row["name"] for row in self._conn.execute("PRAGMA table_info(trials)")}
+            if "diff_json" not in columns:
+                self._conn.execute("ALTER TABLE trials ADD COLUMN diff_json TEXT")
+            self._conn.execute("COMMIT")
+        except BaseException:
+            self._conn.execute("ROLLBACK")
+            raise
 
     def close(self) -> None:
         self._conn.close()
@@ -300,6 +314,7 @@ class Ledger:
         verifier: VerifierResult | None,
         teardown: TeardownReceipt | None,
         error: str | None = None,
+        diff: dict[str, Any] | None = None,
     ) -> None:
         self._conn.execute("BEGIN IMMEDIATE")
         try:
@@ -317,6 +332,7 @@ class Ledger:
                     meter_summary_json = ?,
                     verifier_json = ?,
                     teardown_json = ?,
+                    diff_json = ?,
                     error = ?
                 WHERE attempt_id = ? AND state IN ('reserved','running','verifying','teardown')
                 """,
@@ -332,6 +348,7 @@ class Ledger:
                     json.dumps(meter_summary.to_dict(), sort_keys=True) if meter_summary else None,
                     json.dumps(verifier.to_dict(), sort_keys=True) if verifier else None,
                     json.dumps(teardown.to_dict(), sort_keys=True) if teardown else None,
+                    json.dumps(diff, sort_keys=True) if diff else None,
                     error,
                     attempt_id,
                 ),
@@ -518,6 +535,8 @@ class Ledger:
         d["meter_summary"] = json.loads(d.pop("meter_summary_json")) if d["meter_summary_json"] else None
         d["verifier"] = json.loads(d.pop("verifier_json")) if d["verifier_json"] else None
         d["teardown"] = json.loads(d.pop("teardown_json")) if d["teardown_json"] else None
+        diff_json = d.pop("diff_json")
+        d["diff"] = json.loads(diff_json) if diff_json else None
         d["passed"] = None if d["passed"] is None else bool(d["passed"])
         res_rows = self._conn.execute(
             "SELECT resolution_id, resolved_at, reason, operator FROM resolutions WHERE attempt_id = ? ORDER BY resolved_at ASC",

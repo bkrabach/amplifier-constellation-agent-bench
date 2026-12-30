@@ -334,6 +334,11 @@ def build_comparison_report(
                 "calls": (t.get("meter_summary") or {}).get("call_count"),
                 "supersedes_attempt_id": t.get("supersedes_attempt_id"),
                 "error": t.get("error"),
+                "diff_path": (t.get("diff") or {}).get("diff_path"),
+                "diff_sha256": (t.get("diff") or {}).get("diff_sha256"),
+                "diff_bytes": (t.get("diff") or {}).get("diff_bytes"),
+                "diff_truncated": (t.get("diff") or {}).get("diff_truncated"),
+                "changed_files_count": (t.get("diff") or {}).get("changed_files_count"),
             }
             for t in trials
         ],

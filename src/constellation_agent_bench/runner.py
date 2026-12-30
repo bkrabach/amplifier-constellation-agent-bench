@@ -20,6 +20,7 @@ from typing import Any, Literal
 
 import yaml
 
+from .diff_archive import DIFF_FILENAME, archive_workspace_diff
 from .ledger import FingerprintDisposition, Ledger
 from .meter import MeteringProxy, MeteringProxyConfig
 from .models import (
@@ -560,6 +561,13 @@ async def _execute_cell(
         if provisioned is not None:
             ledger.transition(attempt_id, "teardown")
             teardown_receipt = await asyncio.shield(driver.teardown(provisioned))
+        # Archive what the solver changed (after teardown stopped it, before the workspace is removed).
+        diff_started = time.monotonic()
+        try:
+            diff = archive_workspace_diff(cell.task.workspace_dir, ws_dir, artifact_dir / DIFF_FILENAME)
+        except Exception as exc:  # evidence capture must never change a trial outcome
+            diff = {"diff_error": f"{type(exc).__name__}: {exc}"}
+        diff_seconds = time.monotonic() - diff_started
         if trial_tmp.exists():
             shutil.rmtree(trial_tmp, ignore_errors=True)
         summary = (
@@ -578,12 +586,13 @@ async def _execute_cell(
             result_status=result_status,
             cleanup_status=teardown_receipt.cleanup_status if teardown_receipt else "confirmed",
             passed=passed,
-            active_seconds=time.monotonic() - started,
+            active_seconds=time.monotonic() - started - diff_seconds,
             meter_calls=proxy.calls if proxy else [],
             meter_summary=summary,
             verifier=verifier_result,
             teardown=teardown_receipt,
             error=error_msg,
+            diff=diff,
         )
     return attempt_id
 

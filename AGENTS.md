@@ -14,6 +14,7 @@ Read [README.md](README.md) for usage and [docs/DESIGN.md](docs/DESIGN.md) for a
 | `src/constellation_agent_bench/suites/workspace.py` | Local workspace maintenance suite, `protected_paths` tamper detection, and host-side isolated verifier execution. |
 | `src/constellation_agent_bench/suites/loopsbench.py` | Single universal LoopsBench `BaseAgent` adapter (`ConstellationBenchAgent`), pre-run ledger planner, and post-run verdict ingestion. |
 | `src/constellation_agent_bench/runner.py` | Declarative matrix loader, isolation-tier enforcement, interleaved planner, bounded-concurrency transactional runner, and live progress callbacks. |
+| `src/constellation_agent_bench/diff_archive.py` | Bounded (256 KiB), `0600` per-attempt `attempt.diff` of the solver workspace against its starter, built with git plumbing in a throwaway bare repo. |
 | `src/constellation_agent_bench/report.py` | All-attempt comparison analytics, Agent × Model leaderboard, pairwise win/loss/tie summary, confound badges, materiality checks, and JSON/CSV/HTML report writers. |
 | `src/constellation_agent_bench/cli.py` | `constellation-bench` CLI entrypoint. |
 
