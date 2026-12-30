@@ -563,10 +563,17 @@ async def _execute_cell(
             teardown_receipt = await asyncio.shield(driver.teardown(provisioned))
         # Archive what the solver changed (after teardown stopped it, before the workspace is removed).
         diff_started = time.monotonic()
+        diff_file = artifact_dir / DIFF_FILENAME
         try:
-            diff = archive_workspace_diff(cell.task.workspace_dir, ws_dir, artifact_dir / DIFF_FILENAME)
+            # Git and filesystem work runs off the event loop so concurrent trials keep streaming.
+            diff = await asyncio.to_thread(archive_workspace_diff, cell.task.workspace_dir, ws_dir, diff_file)
+            # Relative to the artifacts root, so shared reports never carry host paths.
+            diff["diff_path"] = diff_file.relative_to(ledger.artifacts_root).as_posix()
         except Exception as exc:  # evidence capture must never change a trial outcome
             diff = {"diff_error": f"{type(exc).__name__}: {exc}"}
+        except asyncio.CancelledError:
+            shutil.rmtree(trial_tmp, ignore_errors=True)
+            raise
         diff_seconds = time.monotonic() - diff_started
         if trial_tmp.exists():
             shutil.rmtree(trial_tmp, ignore_errors=True)

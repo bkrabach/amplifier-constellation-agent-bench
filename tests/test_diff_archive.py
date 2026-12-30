@@ -4,12 +4,15 @@ from __future__ import annotations
 import hashlib
 import os
 import shutil
+import asyncio
 import sqlite3
+import threading
 from pathlib import Path
 
 import pytest
 import yaml
 
+from constellation_agent_bench import diff_archive
 from constellation_agent_bench.diff_archive import archive_workspace_diff
 from constellation_agent_bench.ledger import Ledger
 from constellation_agent_bench.report import build_comparison_report, write_reports
@@ -91,6 +94,8 @@ def test_anything_left_out_of_the_patch_is_listed_and_flagged(tmp_path: Path):
     starter, candidate = _workspaces(tmp_path)
     (candidate / "pkg" / "core.py").write_text("VALUE = 2\n", encoding="utf-8")
     (candidate / "node_modules").mkdir()
+    (candidate / ".mypy_cache").mkdir()
+    (candidate / ".tox").mkdir()
     (candidate / ".GIT").mkdir()
     (candidate / ".GIT" / "payload").write_text("reserved name\n", encoding="utf-8")
     (candidate / "locked.py").write_text("LOCKED = 1\n", encoding="utf-8")
@@ -105,7 +110,9 @@ def test_anything_left_out_of_the_patch_is_listed_and_flagged(tmp_path: Path):
         (candidate / "locked_dir").chmod(0o700)
 
     assert meta["changed_files"] == ["M pkg/core.py"]  # the rest of the evidence survives
-    assert meta["skipped_paths"] == [".GIT/payload", "locked.py", "locked_dir/", "node_modules/"]
+    assert meta["skipped_paths"] == [
+        ".GIT/payload", ".mypy_cache/", ".tox/", "locked.py", "locked_dir/", "node_modules/"
+    ]
     assert meta["diff_truncated"] is True
 
 
@@ -128,6 +135,64 @@ def test_oversized_diff_and_oversized_file_are_bounded_and_flagged(tmp_path: Pat
     patch = (tmp_path / "b.diff").read_bytes()
     assert meta["diff_truncated"] is True
     assert b"content omitted: 5000 bytes" in patch and b"xxxx" not in patch
+
+
+def test_walk_limit_stops_early_and_never_invents_deletions(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    starter, candidate = _workspaces(tmp_path)
+    for i in range(500):
+        (candidate / f"flood{i:03}.txt").write_text("x\n", encoding="utf-8")
+    monkeypatch.setattr(diff_archive, "MAX_WALKED_FILES", 20)
+
+    meta = archive_workspace_diff(starter, candidate, tmp_path / "attempt.diff")
+
+    assert meta["diff_truncated"] is True
+    assert meta["skipped_paths"][0].startswith("[walk incomplete: limit of 20 entries")
+    assert meta["changed_files_count"] <= 20
+    assert not [f for f in meta["changed_files"] if f.startswith("D ")]  # unvisited is not deleted
+
+
+def test_oversized_files_are_never_read_and_never_shown_as_deleted(tmp_path: Path):
+    starter, candidate = _workspaces(tmp_path)
+    for path in (candidate / "notes.txt", candidate / "sparse.bin"):  # one starter file, one new file
+        path.touch()
+        os.truncate(path, diff_archive.MAX_HASH_FILE_BYTES + 1)
+
+    meta = archive_workspace_diff(starter, candidate, tmp_path / "attempt.diff")
+
+    assert meta["diff_truncated"] is True
+    assert meta["skipped_paths"] == ["notes.txt", "sparse.bin"]
+    assert meta["changed_files"] == [] and (tmp_path / "attempt.diff").read_bytes() == b""
+
+
+def test_aggregate_read_budget_and_starter_side_skips_are_reported(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    starter, candidate = _workspaces(tmp_path)
+    (starter / "big.txt").write_text("y" * 200, encoding="utf-8")  # only the starter side exceeds the file limit
+    monkeypatch.setattr(diff_archive, "MAX_HASH_FILE_BYTES", 100)
+
+    meta = archive_workspace_diff(starter, candidate, tmp_path / "a.diff")
+
+    assert meta["skipped_paths"] == ["big.txt"] and meta["diff_truncated"] is True
+    assert meta["changed_files"] == []
+
+    (starter / "big.txt").unlink()
+    (candidate / "new.txt").write_text("z" * 90, encoding="utf-8")
+    starter_bytes = sum(p.stat().st_size for p in starter.rglob("*") if p.is_file())
+    monkeypatch.setattr(diff_archive, "MAX_AGGREGATE_HASH_BYTES", starter_bytes * 2)
+
+    meta = archive_workspace_diff(starter, candidate, tmp_path / "b.diff")
+
+    assert meta["skipped_paths"] == ["new.txt"] and meta["diff_truncated"] is True
+    assert meta["changed_files"] == []
+
+
+def test_changed_binary_content_is_flagged_as_omitted(tmp_path: Path):
+    starter, candidate = _workspaces(tmp_path)
+    (candidate / "blob.bin").write_bytes(b"\x00\x01\x02")
+
+    meta = archive_workspace_diff(starter, candidate, tmp_path / "attempt.diff")
+
+    assert b"Binary files" in (tmp_path / "attempt.diff").read_bytes()
+    assert meta["diff_truncated"] is True and meta["skipped_paths"] == []
 
 
 def test_unchanged_workspace_records_an_empty_diff(tmp_path: Path):
@@ -189,7 +254,9 @@ async def test_run_matrix_archives_each_attempt_diff(tmp_path: Path, monkeypatch
         _, result = await run_matrix(load_matrix(matrix_path), ledger)
         rows = {r["target_id"]: r for r in (ledger.get_trial(a) for a in result.executed_attempt_ids) if r}
 
-        saved = Path(rows["edits"]["diff"]["diff_path"])
+        relative = rows["edits"]["diff"]["diff_path"]
+        assert relative == f"{rows['edits']['attempt_id']}/attempt.diff"
+        saved = ledger.artifacts_root / relative
         assert saved == Path(rows["edits"]["artifact_dir"]) / "attempt.diff"
         assert "+ADDED = 1" in saved.read_text(encoding="utf-8")
         assert rows["edits"]["diff"]["changed_files"] == ["A added.py"]
@@ -197,8 +264,26 @@ async def test_run_matrix_archives_each_attempt_diff(tmp_path: Path, monkeypatch
 
         report = build_comparison_report(list(rows.values()))
         attempt = next(a for a in report["attempts"] if a["target_id"] == "edits")
-        assert attempt["diff_path"] == str(saved) and attempt["changed_files_count"] == 1
-        assert "diff_sha256" in write_reports(report, tmp_path / "out")["attempts_csv"].read_text(encoding="utf-8")
+        assert attempt["diff_path"] == relative and attempt["changed_files_count"] == 1
+        written = write_reports(report, tmp_path / "out")
+        for key in ("json", "attempts_csv"):
+            text = written[key].read_text(encoding="utf-8")
+            assert relative in text and "diff_sha256" in text
+            assert str(tmp_path) not in text and str(Path.home()) not in text
+
+        # Capture runs off the event loop: the loop must be able to answer while capture is in progress.
+        loop = asyncio.get_running_loop()
+        loop_answered: list[bool] = []
+
+        def probing(*args: Path) -> dict[str, object]:
+            answered = threading.Event()
+            loop.call_soon_threadsafe(answered.set)
+            loop_answered.append(answered.wait(timeout=5))
+            return archive_workspace_diff(*args)
+
+        monkeypatch.setattr("constellation_agent_bench.runner.archive_workspace_diff", probing)
+        await run_matrix(load_matrix(matrix_path), ledger, force_rerun=True, rerun_reason="offload probe")
+        assert loop_answered == [True, True]
 
         # A capture failure is recorded and never changes the trial outcome.
         def broken(*args: object, **kwargs: object) -> None:
