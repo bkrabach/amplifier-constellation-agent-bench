@@ -53,6 +53,7 @@ def test_modified_added_deleted_and_binary_files_are_captured_without_touching_w
     assert b"Binary files" in patch
     assert b"generated" not in patch and b"__pycache__" not in patch
     assert meta["changed_files_count"] == 4
+    assert (meta["lines_added"], meta["lines_removed"]) == (2, 2)  # binary files add no line counts
     assert meta["changed_files"] == ["A blob.bin", "D old.py", "M pkg/core.py", "A pkg/new file\nodd.py"]
     assert meta["diff_bytes"] == len(patch)
     assert meta["diff_sha256"] == hashlib.sha256(patch).hexdigest()
@@ -138,6 +139,7 @@ def test_unchanged_workspace_records_an_empty_diff(tmp_path: Path):
     assert meta["diff_bytes"] == 0
     assert meta["diff_truncated"] is False
     assert meta["changed_files_count"] == 0 and meta["changed_files"] == [] and meta["skipped_paths"] == []
+    assert meta["lines_added"] == 0 and meta["lines_removed"] == 0
 
 
 def test_ledger_without_diff_column_is_migrated_in_place(tmp_path: Path):

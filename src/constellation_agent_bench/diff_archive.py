@@ -140,6 +140,8 @@ def archive_workspace_diff(
 
         fields = _git(repo, "diff-tree", "-z", "--name-status", *trees).split(b"\0")
         changed = [(status.decode(), path) for status, path in zip(fields[::2], fields[1::2])]
+        # `added<TAB>removed<TAB>path` per file; binary files report `-`, and size stubs count as text.
+        numstat = [row.split(b"\t", 2) for row in _git(repo, "diff-tree", "-z", "--numstat", *trees).split(b"\0") if row]
 
         full = Path(tmp) / "full.diff"
         with open(full, "wb") as fh:
@@ -162,6 +164,8 @@ def archive_workspace_diff(
         "diff_bytes": total,
         "diff_truncated": total > max_bytes or bool(skipped) or any(path in omitted for _, path in changed),
         "skipped_paths": [path.decode("utf-8", errors="replace") for path in sorted(skipped)[:MAX_LISTED_FILES]],
+        "lines_added": sum(int(added) for added, _, _ in numstat if added != b"-"),
+        "lines_removed": sum(int(removed) for _, removed, _ in numstat if removed != b"-"),
         "changed_files_count": len(changed),
         "changed_files": [f"{status} {path.decode('utf-8', errors='replace')}" for status, path in changed[:MAX_LISTED_FILES]],
     }

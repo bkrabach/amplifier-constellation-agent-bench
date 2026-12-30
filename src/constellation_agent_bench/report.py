@@ -339,6 +339,8 @@ def build_comparison_report(
                 "diff_bytes": (t.get("diff") or {}).get("diff_bytes"),
                 "diff_truncated": (t.get("diff") or {}).get("diff_truncated"),
                 "changed_files_count": (t.get("diff") or {}).get("changed_files_count"),
+                "lines_added": (t.get("diff") or {}).get("lines_added"),
+                "lines_removed": (t.get("diff") or {}).get("lines_removed"),
             }
             for t in trials
         ],
